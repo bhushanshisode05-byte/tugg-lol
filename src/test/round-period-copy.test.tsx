@@ -49,6 +49,10 @@ describe("home rope cards word the period from the matchup's own round", () => {
   it("one puller is singular", () => {
     expect(pullersText("weekly", 1)).toBe("1 puller this week");
   });
+  it("the home badge is absent when open-round totals are zero", () => {
+    const { container } = render(<OpenRoundsPulled matchups={[matchup("weekly"), matchup("daily")]} />);
+    expect(container.childElementCount).toBe(0);
+  });
   it("the home badge sums open rounds and follows their lengths", () => {
     const weekly = render(<OpenRoundsPulled matchups={[matchup("weekly", 500, 0, 1), matchup("weekly", 0, 1000, 2)]} />);
     expect(weekly.container.textContent).toBe("$15 pulled this week");

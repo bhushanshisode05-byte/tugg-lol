@@ -1,5 +1,9 @@
 # Tugg roadmap
 
+## Homepage display fixes (2026-11-29, do not publish)
+- [x] Hide the payment banner while status is unresolved or its fetch fails; retain confirmed not-ready and sandbox states.
+- [x] Omit the homepage open-round money chip at zero without changing amounts, period wording or other displays.
+
 ## Custom single-side pulls (2026-11-22, do not publish)
 - [x] Add explicit PWYW catalog, server and SQL $5–$1,000 whole-dollar guards, exact checkout cart cents, confirmed-money application, Other input and regression tests; fixed bundles and basket unchanged. Main implementation was committed on 2026-11-22.
 - [x] Close out on 2026-11-23: hide Other unless checkout is ready and the current environment has its custom product; never fall back to a live product in test mode. Restored temporary picture fixtures; full suite 732 passed, 1 existing opt-in live moderation test skipped. Preview build OK.

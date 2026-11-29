@@ -10,10 +10,11 @@ export function PaymentTestModeBanner() {
       .then(setStatus)
       .catch(() => setStatus(null));
   }, [getStatus]);
-  if (!status?.ready) {
+  if (status === null) return null;
+  if (!status.ready) {
     return (
       <div className="w-full border-b border-destructive bg-destructive/20 px-4 py-2 text-center text-sm">
-        {status?.message || "Checkout is not configured yet. No new payments can be taken."}
+        {status.message || "Checkout is not configured yet. No new payments can be taken."}
       </div>
     );
   }

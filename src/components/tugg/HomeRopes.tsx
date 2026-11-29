@@ -21,7 +21,7 @@ export const toShare = (m: Matchup) => ({
 /** Home hero badge: money in the open rounds, worded from those rounds' own lengths. Nothing with no open round. */
 export function OpenRoundsPulled({ matchups }: { matchups: Matchup[] }) {
   const pulled = openRoundsPulled(matchups.flatMap((m) => (m.round ? [m.round] : [])));
-  if (!pulled) return null;
+  if (!pulled || !(pulled.cents > 0)) return null;
   return (
     <p className="mb-3 inline-block rounded-full border border-border px-3 py-1 text-xs font-bold uppercase tracking-widest text-muted-foreground" data-open-rounds-pulled>
       {usd(pulled.cents)} pulled {pulled.period}
