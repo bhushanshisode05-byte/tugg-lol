@@ -4,6 +4,9 @@ import { PaymentTestModeBanner } from "./PaymentTestModeBanner";
 import { PaymentProviderText, PullOfferText } from "./PaymentProviderText";
 import { lazy, Suspense } from "react";
 import { ClientOnly } from "@tanstack/react-router";
+import { Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetTrigger, SheetContent, SheetTitle, SheetClose } from "@/components/ui/sheet";
 const SupportChat = lazy(() => import("./SupportChat").then((m) => ({ default: m.SupportChat })));
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -46,6 +49,36 @@ export function Shell({ children }: { children: ReactNode }) {
             >
               + Create
             </Link>
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="sm:hidden" aria-label="Open menu">
+                  <Menu aria-hidden="true" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent aria-describedby={undefined} className="sm:hidden">
+                <SheetTitle className="sr-only">tugg.</SheetTitle>
+                <nav className="flex flex-col gap-4 pt-8 text-sm font-semibold">
+                  <SheetClose asChild>
+                    <Link to="/leaderboards" className="py-2 text-muted-foreground hover:text-foreground">Leaders</Link>
+                  </SheetClose>
+                  <SheetClose asChild>
+                    <Link to="/hall-of-fame" className="py-2 text-muted-foreground hover:text-foreground">Hall of Fame</Link>
+                  </SheetClose>
+                  <SheetClose asChild>
+                    <Link to="/recap" className="py-2 text-muted-foreground hover:text-foreground">Recap</Link>
+                  </SheetClose>
+                  <SheetClose asChild>
+                    <Link to="/stats" className="py-2 text-muted-foreground hover:text-foreground">Stats</Link>
+                  </SheetClose>
+                  <SheetClose asChild>
+                    <Link to="/rules" className="py-2 text-muted-foreground hover:text-foreground">Rules</Link>
+                  </SheetClose>
+                  <SheetClose asChild>
+                    <Link to="/create" className="py-2 text-muted-foreground hover:text-foreground">+ Create</Link>
+                  </SheetClose>
+                </nav>
+              </SheetContent>
+            </Sheet>
           </nav>
         </div>
       </header>
