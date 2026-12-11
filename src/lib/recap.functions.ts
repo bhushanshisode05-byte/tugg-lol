@@ -1,3 +1,4 @@
+import { assertAvailable } from "./read-result";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { publicDb, config } from "./server-utils.server";
@@ -21,20 +22,23 @@ export const getRecap = createServerFn({ method: "GET" })
     const db = publicDb();
     let q = db.from("recaps").select("day,summary,body,facts");
     q = data.day ? q.eq("day", data.day) : q.order("day", { ascending: false }).limit(1);
-    const [{ data: rows }, { data: archive }] = await Promise.all([
+    const [recapRead, archiveRead] = await Promise.all([
       q,
       db.from("recaps").select("day,summary").order("day", { ascending: false }).limit(90),
     ]);
+    assertAvailable(recapRead, archiveRead);
+    const rows = recapRead.data, archive = archiveRead.data;
     const recap = ((rows ?? [])[0] ?? null) as Recap | null;
     if (recap) {
       const to = new Date(new Date(`${recap.day}T00:00:00Z`).getTime() + 86400000);
-      const { data: closed } = await db
+      const { data: closed, error } = await db
         .from("rounds")
         .select("id,matchups!inner(slug)")
         .eq("status", "closed")
         .not("winner_side_id", "is", null)
         .gte("ends_at", to.toISOString())
         .lt("ends_at", new Date(to.getTime() + 3600000).toISOString());
+      assertAvailable({ error });
       recap.resultIds = Object.fromEntries((closed ?? []).map((r: any) => [r.matchups.slug as string, r.id as string]));
     }
     return { recap, archive: (archive ?? []) as { day: string; summary: string }[], siteUrl: config().siteUrl };

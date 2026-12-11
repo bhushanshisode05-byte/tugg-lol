@@ -1,5 +1,12 @@
 # Tugg roadmap
 
+## Read-only audit remediation (2026-12-11; local verification only)
+- [x] P0: durable single-side refund/review recovery, recoverable paid creation, truthful confirmation states and regression tests.
+- [x] P1 application fixes: individual counts derived from aggregate cents, strict basket input, and unavailable reads that cannot become zero facts. SQL count definitions remain unchanged.
+- [x] P2: self-contained image tests, accurate discovery/archive/statistics copy, accessible errors, reduced motion and finished-value server-entry cache.
+- [x] Final safe Vitest run: 827 passed, 1 opt-in live test skipped, 72 files passed. Phone/desktop public-page checks: HTTP 200, no overflow or page errors, non-read requests blocked. Automatic preview build OK. Focused lint/format checks passed; changed-source lint remains non-clean (603 errors versus 559 at HEAD; formatting and existing explicit-any debt). Repository-wide lint was cancelled after running over two minutes.
+- [ ] Database gate: live-only settlement and SQL count definitions require a separately authorized migration. The platform forbids direct migration-file creation and the migration tool applies immediately, contrary to this task's restriction; no migration was created/applied. Historical winner/streak repair needs an owner-approved data plan. SQL/concurrency/email-database-check scripts and live activity were not run.
+
 ## Homepage display fixes (2026-11-29, do not publish)
 - [x] Hide the payment banner while status is unresolved or its fetch fails; retain confirmed not-ready and sandbox states.
 - [x] Omit the homepage open-round money chip at zero without changing amounts, period wording or other displays.

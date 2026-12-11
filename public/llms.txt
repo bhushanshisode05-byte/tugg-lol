@@ -1,6 +1,6 @@
 # Tugg
 
-> Tugg is a global pay-to-pull rivalry game: visitors buy one-time bundles of 5, 10 or 25 pulls at $1 per pull ($5, $10 or $25, in whole US dollars) or choose custom whole-dollar amounts from $5 to $1,000, at $1 per pull, to pull a virtual rope toward their side of a matchup such as Pizza vs Burgers. Each matchup runs in rounds that last one calendar week (ending Monday 00:00 UTC) or, for busy matchups, one day (ending 00:00 UTC); the side with more money when its round closes wins bragging rights. Each side's all-time total and round wins never reset. It is paid entertainment only: there are no prizes, payouts or winnings.
+> Tugg is a global pay-to-pull rivalry game: visitors buy one-time bundles of 5, 10 or 25 pulls at $1 per pull ($5, $10 or $25, in whole US dollars) or choose custom whole-dollar amounts from $5 to $1,000, at $1 per pull, to pull a virtual rope toward their side of a matchup such as Pizza vs Burgers. Each matchup runs in rounds that last one calendar week (ending Monday 00:00 UTC) or, when set by the owner, one day (ending 00:00 UTC); rounds can extend by up to 30 minutes after late lead changes; the side with more money when its round closes wins bragging rights. Each side's all-time total and round wins never reset. It is paid entertainment only: there are no prizes, payouts or winnings.
 
 All numbers on Tugg come from real, confirmed payments. Rounds that receive no pulls have no winner. Matchups are created by Tugg or by players ($9 standard, $29 featured for 7 days) and are checked by moderation; rejected matchups are refunded automatically. Payments are processed by Dodo Payments as merchant of record.
 
@@ -11,7 +11,7 @@ Every matchup and rivalry page starts with a short, dated factual summary (UTC) 
 - [Home](https://tugg.lol/): Live matchups with current round rope positions.
 - [How it works](https://tugg.lol/how-it-works): Pulls, weekly and daily rounds, tie-breaks and the all-time score.
 - [Leaderboards](https://tugg.lol/leaderboards): Biggest ropes ever, longest win streaks, most pulled live rounds, top countries.
-- [Hall of Fame](https://tugg.lol/hall-of-fame): Every past round winner with result cards.
+- [Hall of Fame](https://tugg.lol/hall-of-fame): Latest 60 past round winners with result cards.
 - [Yesterday on Tugg](https://tugg.lol/recap): Dated recap published for each UTC day with pulls or a round that closed with pulls (whatever the round length), built from stored facts: that day's pulls and any rounds that closed. Quiet days get no recap; archive at /recap/YYYY-MM-DD.
 - [Stats](https://tugg.lol/stats): Site-wide totals.
 - [Example matchup](https://tugg.lol/m/pizza-vs-burgers): Live round, rope, all-time score, history and countries for one matchup.

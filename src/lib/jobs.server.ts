@@ -1,3 +1,5 @@
+import { pullUnits } from "./payments/catalog";
+import { assertAvailable, requireFact } from "./read-result";
 import { Output } from "ai";
 import { z } from "zod";
 import { createLovableAiGatewayRunIdFetch } from "./ai/run-id.ts";
@@ -105,14 +107,18 @@ export async function runGenerator(opts: { force?: boolean } = {}) {
   if (opts.force) await (await admin()).from("job_runs").upsert({ job: "generator", day, status: "running" });
   const db = await admin();
   try {
-    const { data: retired } = await db.rpc("retire_idle_ai_matchups", { p_live: liveOnly() });
-    const { count } = await db.from("matchups").select("id", { count: "exact", head: true }).eq("source", "ai").eq("status", "active");
+    const retirement = await db.rpc("retire_idle_ai_matchups", { p_live: liveOnly() });
+    const activeCount = await db.from("matchups").select("id", { count: "exact", head: true }).eq("source", "ai").eq("status", "active");
+    assertAvailable(retirement, activeCount);
+    const retired = retirement.data, count = requireFact(activeCount.count);
     const slots = aiSlots(count ?? 0);
     if (!slots) {
       await finish("generator", day, "done", { retired, created: 0, reason: "cap reached" });
       return { retired, created: [] };
     }
-    const { data: existing } = await db.from("sides").select("matchup_id,position,name");
+    const sideRead = await db.from("sides").select("matchup_id,position,name");
+    assertAvailable(sideRead);
+    const existing = sideRead.data;
     const byM = new Map<string, string[]>();
     for (const s of existing ?? []) {
       const arr = byM.get(s.matchup_id) ?? [];
@@ -152,16 +158,18 @@ export async function runGenerator(opts: { force?: boolean } = {}) {
       if (v.outcome !== "allowed") continue;
       const { data: m, error } = await db
         .from("matchups")
-        .insert({ slug, title, description: c.description.slice(0, 280), category: c.category, source: "ai", status: "active" })
+        .insert({ slug, title, description: c.description.slice(0, 280), category: c.category, source: "ai", status: "pending_review" })
         .select("id")
         .single();
       if (error || !m) continue;
       const i = created.length * 2;
-      await db.from("sides").insert([
+      const sideInsert = await db.from("sides").insert([
         { matchup_id: m.id, position: 0, name: a, emoji: c.a_emoji.slice(0, 8), color: PALETTE[i % PALETTE.length]! },
         { matchup_id: m.id, position: 1, name: b, emoji: c.b_emoji.slice(0, 8), color: PALETTE[(i + 1) % PALETTE.length]! },
       ]);
-      await db.rpc("ensure_open_round", { p_matchup: m.id });
+      assertAvailable(sideInsert);
+      assertAvailable(await db.rpc("ensure_open_round", { p_matchup: m.id }));
+      assertAvailable(await db.from("matchups").update({ status: "active" }).eq("id", m.id).eq("status", "pending_review"));
       pairs.add(key);
       created.push(slug);
     }
@@ -221,8 +229,8 @@ export function recapSummary(f: RecapFacts) {
     const noun = n === 1 ? kind : kind === "round (weekly and daily)" ? "rounds (weekly and daily)" : `${kind}s`;
     if (champs.length) {
       const named = champs.slice(0, 3).map((r) => `${r.winner} won ${r.title} ${usd(Math.max(r.a_cents, r.b_cents))} to ${usd(Math.min(r.a_cents, r.b_cents))}`);
-      parts.push(`${n} ${noun} closed at 00:00 UTC: ${named.join("; ")}${champs.length > 3 ? `; and ${champs.length - 3} more` : ""}.`);
-    } else parts.push(`${n} ${noun} closed at 00:00 UTC without pulls.`);
+      parts.push(`${n} ${noun} closed around 00:00 UTC: ${named.join("; ")}${champs.length > 3 ? `; and ${champs.length - 3} more` : ""}.`);
+    } else parts.push(`${n} ${noun} closed around 00:00 UTC without pulls.`);
   }
   if (f.pulls && f.countries.length) parts.push(`Pulls came from ${f.countries.length} countr${f.countries.length === 1 ? "y" : "ies"}.`);
   return parts.join(" ");
@@ -236,7 +244,7 @@ export async function collectFacts(day: string): Promise<RecapFacts> {
   const live = RECAP_LIVE_ONLY;
   const from = new Date(`${day}T00:00:00Z`);
   const to = new Date(from.getTime() + 86400000);
-  const [{ data: dayAgg }, { data: rounds }, { data: dayM }] = await Promise.all([
+  const [dayRead, roundsRead, matchupRead] = await Promise.all([
     db.rpc("tugg_day_facts", { p_live: live, p_from: from.toISOString(), p_to: to.toISOString() }),
     db
       .from("rounds")
@@ -247,23 +255,29 @@ export async function collectFacts(day: string): Promise<RecapFacts> {
       .in("matchups.status", ["active", "retired"]),
     db.rpc("tugg_day_matchups", { p_live: live, p_from: from.toISOString(), p_to: to.toISOString() }),
   ]);
+  assertAvailable(dayRead, roundsRead, matchupRead);
+  const dayAgg = requireFact(dayRead.data), rounds = requireFact(roundsRead.data), dayM = requireFact(matchupRead.data);
   const mids = (dayM ?? []).map((d: any) => d.matchup_id as string);
-  const { data: dayMeta } = mids.length
+  const metaRead = mids.length
     ? await db.from("matchups").select("id,slug,title,sides(position,name)").in("id", mids)
     : { data: [] as any[] };
+  assertAvailable(metaRead);
+  const dayMeta = metaRead.data;
   const meta = new Map((dayMeta ?? []).map((m: any) => [m.id, m]));
   const ids = (rounds ?? []).map((r) => r.id);
-  const { data: tot } = ids.length ? await db.rpc("tugg_round_totals", { p_live: live, p_rounds: ids }) : { data: [] as any[] };
+  const totalsRead = ids.length ? await db.rpc("tugg_round_totals", { p_live: live, p_rounds: ids }) : { data: [] as any[] };
+  assertAvailable(totalsRead);
+  const tot = totalsRead.data;
   const tm = new Map((tot ?? []).map((t: any) => [t.round_id, t]));
   const agg: any = dayAgg ?? {};
   return {
     day,
     total_cents: Number(agg.total_cents ?? 0),
-    pulls: Number(agg.pulls ?? 0),
-    countries: (agg.countries ?? []).map((c: any) => ({ country: c.country, pulls: Number(c.pulls), cents: Number(c.cents) })),
+    pulls: pullUnits(Number(requireFact(agg.total_cents))),
+    countries: (agg.countries ?? []).map((c: any) => ({ country: c.country, pulls: pullUnits(Number(c.cents)), cents: Number(c.cents) })),
     rounds: (rounds ?? []).map((r: any) => {
       const sides = [...r.matchups.sides].sort((x: any, y: any) => x.position - y.position);
-      const t: any = tm.get(r.id);
+      const t: any = requireFact(tm.get(r.id));
       const a_cents = Number(t?.total_a_cents ?? 0), b_cents = Number(t?.total_b_cents ?? 0);
       return {
         title: r.matchups.title, slug: r.matchups.slug, a: sides[0]?.name, b: sides[1]?.name, a_cents, b_cents,
@@ -276,9 +290,9 @@ export async function collectFacts(day: string): Promise<RecapFacts> {
     }),
     activity: (dayM ?? []).flatMap((d: any) => {
       const m: any = meta.get(d.matchup_id);
-      if (!m) return [];
+      if (!m) throw new Error("Daily matchup facts unavailable");
       const sides = [...(m.sides ?? [])].sort((x: any, y: any) => x.position - y.position);
-      return [{ title: m.title, slug: m.slug, a: sides[0]?.name, b: sides[1]?.name, a_cents: Number(d.a_cents), b_cents: Number(d.b_cents), pulls: Number(d.pulls) }];
+      return [{ title: m.title, slug: m.slug, a: sides[0]?.name, b: sides[1]?.name, a_cents: Number(d.a_cents), b_cents: Number(d.b_cents), pulls: pullUnits(Number(d.a_cents) + Number(d.b_cents)) }];
     }),
   };
 }
@@ -301,13 +315,21 @@ export async function runRecap(opts: { day?: string; force?: boolean } = {}) {
   const db = await admin();
   const end = new Date(new Date(`${day}T00:00:00Z`).getTime() + 86400000);
   if (end > new Date()) return { skipped: "day not finished" };
-  const { count: stillOpen } = await db.from("rounds").select("id", { count: "exact", head: true }).eq("status", "open").lt("ends_at", new Date().toISOString());
+  const openRead = await db.from("rounds").select("id", { count: "exact", head: true }).eq("status", "open").lt("ends_at", new Date().toISOString());
+  assertAvailable(openRead);
+  const stillOpen = requireFact(openRead.count);
   if (stillOpen) return { skipped: "rounds still closing" };
-  const { data: existing } = await db.from("recaps").select("day").eq("day", day).maybeSingle();
+  const existingRead = await db.from("recaps").select("day").eq("day", day).maybeSingle();
+  assertAvailable(existingRead);
+  const existing = existingRead.data;
   if (existing && !opts.force) return { skipped: "recap exists" };
   if (!opts.force && !(await lock("recap", day))) return { skipped: "already running" };
 
-  const facts = await collectFacts(day);
+  let facts: RecapFacts;
+  try { facts = await collectFacts(day); } catch (error) {
+    await finish("recap", day, "failed", { reason: "facts_unavailable" });
+    throw error;
+  }
   if (!recapHasNews(facts)) {
     // Quiet day: no page, no search-engine ping, but the run is accounted for rather than looking like a failure.
     const detail = { reason: "no_activity", pulls: facts.pulls, closed_rounds: facts.rounds.length, closed_rounds_with_pulls: 0, live_only: true, note: "No live pulls and no round closed with live pulls (test pulls never count); no recap written and no IndexNow ping." };
@@ -330,7 +352,7 @@ export async function runRecap(opts: { day?: string; force?: boolean } = {}) {
       await db.from("events").insert({ kind: "recap_ai_error", detail: { day, error: String((e as Error).message) } });
     }
   }
-  await db.from("recaps").upsert({ day, summary, body: body as any, facts: facts as any });
+  assertAvailable(await db.from("recaps").upsert({ day, summary, body: body as any, facts: facts as any }));
   await finish("recap", day, "done", { pulls: facts.pulls });
   // Every recap day, whatever the round length: tell search engines about the new dated recap and the pages that changed
   // (only on the public domain with a key).

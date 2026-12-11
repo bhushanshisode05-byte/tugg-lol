@@ -102,7 +102,7 @@ it("closing Dodo's window without paying shows the honest note; Dismiss hides it
   await pay();
   act(() => { mocks.overlay.cb?.("closed"); });
   await flush();
-  expect(screen.getByRole("status")).toHaveTextContent("Checkout closed. Nothing was charged. If you did pay, your pulls will appear here in a moment.");
+  expect(screen.getByRole("status")).toHaveTextContent("Checkout closed. We’re checking whether your payment went through. Please don’t pay again.");
   expect(screen.getByRole("button", { name: /^Pay \$25/ })).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
   expect(screen.queryByText(/Checkout closed/)).toBeNull();
@@ -117,7 +117,7 @@ it("closing without paying and waiting: the note disappears after about 90 secon
   await pay();
   act(() => { mocks.overlay.cb?.("closed"); });
   await flush(60000);
-  expect(screen.getByText(/Nothing was charged/)).toBeInTheDocument();
+  expect(screen.getByText(/checking whether your payment went through/)).toBeInTheDocument();
   await flush(60000);
   expect(screen.queryByRole("status")).toBeNull();
   expect(screen.queryByText(/still being confirmed/)).toBeNull();

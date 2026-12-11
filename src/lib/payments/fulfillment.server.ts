@@ -70,6 +70,7 @@ export async function processDodoEvent(event: Event, provider: PaymentProvider, 
     )
       throw new Error("Payment does not match order");
     if (["failed", "expired"].includes(order.status) && event.type === "payment.succeeded") {
+      checked(await db.from("dodo_orders").update({ status: "needs_review", review_reason: "late_payment", provider_status: "succeeded", paid_at: order.paid_at || new Date().toISOString() }).eq("id", id).eq("status", order.status));
       checked(await db.from("events").insert({ kind: "dodo_late_payment_review", detail: { orderId: id, environment: provider.environment } }));
       return;
     }
@@ -109,6 +110,7 @@ export async function processDodoEvent(event: Event, provider: PaymentProvider, 
           .update({
             refund_id: event.data.refund_id,
             refund_status: event.type === "refund.succeeded" ? "succeeded" : "failed",
+            ...(order.side_id && order.review_reason === "matchup_inactive" ? { status: event.type === "refund.succeeded" ? "refunded" : "needs_review" } : {}),
           })
           .eq("id", id),
       );
@@ -130,15 +132,27 @@ export async function processDodoEvent(event: Event, provider: PaymentProvider, 
     if (event.type !== "payment.succeeded") return;
     if (payment.status !== "succeeded") throw new Error("Payment not confirmed");
     if (order.side_id) {
-      checked(
-        await db.rpc("apply_dodo_bundle", {
+      // Never apply a held/refunded order. A durable refund claim is not retried.
+      if (order.status === "needs_review" || order.status === "refunded") {
+        if (order.review_reason === "matchup_inactive" && !order.refund_status)
+          await requestRefundOnce(order, payment, provider, true);
+        return;
+      }
+      const applied = await db.rpc("apply_dodo_bundle", {
           p_order: id,
           p_payment: payment.payment_id,
           p_country: payment.billing?.country || "",
           p_env: provider.environment,
           p_cents: payment.total_amount,
-        }),
-      );
+        });
+      if (applied.error?.message === "Matchup not active") {
+        // The SQL transaction rolled back: nothing was applied. Hold this verified charge
+        // before claiming a full refund, so a crash cannot turn it into a fulfilled pull.
+        const held = await db.from("dodo_orders").update({ status: "needs_review", review_reason: "matchup_inactive", provider_status: "succeeded", paid_at: order.paid_at || new Date().toISOString() }).eq("id", id).eq("status", "pending").eq("processing_key", key).select("id").maybeSingle();
+        checked(held);
+        if (!held.data) throw new Error("Payment recovery needs verification");
+        await requestRefundOnce(order, payment, provider, true);
+      } else checked(applied);
       return;
     }
     if (!order.matchup_id) throw new Error("Matchup unavailable");
@@ -162,7 +176,20 @@ export async function processDodoEvent(event: Event, provider: PaymentProvider, 
     checked(match);
     const m = match.data;
     if (!m) throw new Error("Matchup unavailable");
-    if (m.status === "active" || m.status === "retired") return;
+    if (m.sides.length !== 2 || !m.sides.some(s => s.position === 0) || !m.sides.some(s => s.position === 1)) {
+      checked(await db.from("dodo_orders").update({ status: "needs_review", review_reason: "creation_sides_incomplete", reconcile_result: "creation_needs_review" }).eq("id", id));
+      checked(await db.from("events").insert({ kind: "dodo_creation_review", detail: { orderId: id, reason: "creation_sides_incomplete" } }));
+      return;
+    }
+    if (m.status === "active" || m.status === "retired") {
+      if (order.review_allowed !== true || order.refund_status) throw new Error("Creation approval unavailable");
+      if (m.status === "active") {
+        checked(await db.from("dodo_orders").update({ reconcile_result: "creation_setup_pending" }).eq("id", id));
+        checked(await db.rpc("ensure_open_round", { p_matchup: m.id }));
+      }
+      checked(await db.from("dodo_orders").update({ reconcile_result: "creation_complete" }).eq("id", id));
+      return;
+    }
     let allowed = order.review_allowed;
     if (allowed === null) {
       checked(
@@ -200,8 +227,11 @@ export async function processDodoEvent(event: Event, provider: PaymentProvider, 
       );
     }
     if (allowed) {
+      checked(await db.from("dodo_orders").update({ reconcile_result: "creation_setup_pending" }).eq("id", id));
       if (m.status === "rejected" || order.refund_status)
         throw new Error("Rejected matchup cannot activate");
+      // Create the round before publication; retries use the unique open-round guard.
+      checked(await db.rpc("ensure_open_round", { p_matchup: m.id }));
       checked(
         await db
           .from("matchups")
@@ -213,46 +243,39 @@ export async function processDodoEvent(event: Event, provider: PaymentProvider, 
           .eq("id", m.id)
           .eq("status", "pending_review"),
       );
+      // If the scheduler closed the pending round before activation, finish with a current open round.
       checked(await db.rpc("ensure_open_round", { p_matchup: m.id }));
+      checked(await db.from("dodo_orders").update({ reconcile_result: "creation_complete" }).eq("id", id));
       return;
     }
     checked(await db.from("matchups").update({ status: "rejected" }).eq("id", m.id));
-    // Dodo refund idempotency is undocumented: claim once durably, never blindly retry an ambiguous POST.
-    const claim = await db
-      .from("dodo_orders")
-      .update({ refund_status: "requesting" })
-      .eq("id", id)
-      .is("refund_status", null)
-      .select("id")
-      .maybeSingle();
-    checked(claim);
-    if (!claim.data) return;
-    try {
-      const refund = await provider.refund(payment.payment_id, id);
-      checked(
-        await db
-          .from("dodo_orders")
-          .update({ refund_id: refund.refundId, refund_status: refund.status })
-          .eq("id", id),
-      );
-      if (refund.status === "succeeded")
-        checked(await db.from("creators").update({ refunded: true }).eq("dodo_order_id", id));
-    } catch {
-      checked(await db.from("dodo_orders").update({ refund_status: "needs_review" }).eq("id", id));
-      checked(
-        await db
-          .from("events")
-          .insert({
-            kind: "refund_error",
-            detail: { orderId: id, reason: "Dodo refund outcome needs verification before retry" },
-          }),
-      );
-    }
+    await requestRefundOnce(order, payment, provider, false);
   } finally {
     checked(await db.from("dodo_orders").update({ processing_until: null, processing_key: null }).eq("id", id).eq("processing_key", key));
     // Email observes the committed outcome after the lease is released; it reads stored state and never affects fulfilment.
     try { await (await import("../app-email.server")).sendPurchaseNotices(id, provider.environment, "dodo"); } catch { /* payment outcome unchanged */ }
   }
+}
+
+/** Caller holds the order lease; a crash/uncertain POST leaves the claim for manual review, never a second POST. */
+async function requestRefundOnce(order: { id: string }, payment: VerifiedPayment, provider: PaymentProvider, unapplied: boolean) {
+  const id = order.id;
+  let claimQuery = db.from("dodo_orders").update({ refund_status: "requesting" }).eq("id", id).is("refund_status", null);
+  if (unapplied) claimQuery = claimQuery.eq("status", "needs_review").eq("review_reason", "matchup_inactive");
+  const claim = await claimQuery.select("id").maybeSingle();
+  checked(claim);
+  if (!claim.data) return;
+  try {
+    const refund = await provider.refund(payment.payment_id, id);
+    if (!refund.refundId || !["pending", "succeeded", "failed"].includes(refund.status)) throw new Error("Unverified refund response");
+    checked(await db.from("dodo_orders").update({ refund_id: refund.refundId, refund_status: refund.status, ...(unapplied ? { status: refund.status === "succeeded" ? "refunded" : "needs_review" } : {}) }).eq("id", id));
+    if (!unapplied && refund.status === "succeeded") checked(await db.from("creators").update({ refunded: true }).eq("dodo_order_id", id));
+    if (refund.status !== "failed") return;
+  } catch {
+    checked(await db.from("dodo_orders").update({ refund_status: "needs_review" }).eq("id", id));
+  }
+  checked(await db.from("events").insert({ kind: "refund_error", detail: { orderId: id, reason: "Dodo refund outcome needs verification before retry" } }));
+  try { await (await import("../app-email.server")).sendOwnerAlert("refund_review", id, provider.environment); } catch { /* durable event remains actionable */ }
 }
 
 type StoredOrder = { id: string; moderation_failures?: number | null; moderation_first_failed_at?: string | null; moderation_alerted_at?: string | null };

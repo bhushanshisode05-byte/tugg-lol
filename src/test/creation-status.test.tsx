@@ -1,5 +1,5 @@
 // The $9/$29 create-matchup status uses the shared post-payment poller: it keeps checking well past the old 40-second
-// cut-off, shows "Checkout closed. Nothing was charged." for an abandoned checkout, and never reads a moderation
+// cut-off, shows a payment-confirmation note for an abandoned checkout, and never reads a moderation
 // delay as a rejection. The Dodo statement line sits beside the pay button.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -109,7 +109,7 @@ describe("create page", () => {
     expect(line.closest("details,[role=tooltip]")).toBeNull();
   });
 
-  it("an abandoned checkout says nothing was charged, keeps the buyer's entries and can be dismissed", async () => {
+  it("an abandoned checkout keeps payment confirmation pending, keeps the buyer's entries and can be dismissed", async () => {
     mocks.checkout.mockResolvedValue({ url: "https://test.checkout.dodopayments.com/x", orderId: ORDER, environment: "sandbox" });
     let event: (e: string) => void = () => {};
     mocks.overlay.mockImplementation(async (_u: string, _e: string, cb: (e: string) => void) => { event = cb; return true; });

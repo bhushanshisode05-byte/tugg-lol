@@ -23,3 +23,9 @@ export function orderPriceMatches(kind: string, cents: number, quantity: number)
 export const DODO_NOT_READY =
   "Dodo checkout is not configured yet. No payment has been taken. Please try again later.";
 export const spendOptions = (balance: number) => [1, 5, 10].filter((n) => n <= balance);
+
+/** Public counts are individual $1 units, never the number of checkout rows. */
+export function pullUnits(cents: number) {
+  if (!Number.isSafeInteger(cents) || cents < 0 || cents % 100 !== 0) throw new Error("Pull totals unavailable");
+  return cents / 100;
+}

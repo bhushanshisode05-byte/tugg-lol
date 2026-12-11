@@ -7,8 +7,8 @@ import type { RoundLength } from "@/lib/rounds";
 export type ReceiptPull = { id: string; totalA: number; totalB: number };
 /** `roundLength` is display-only: it words the round ("today's" or "this week's"); missing means neutral wording, never a guessed length. */
 export type ReceiptLine = { matchupId: string; slug: string; title: string; sides: Side[]; sideId: string; pulls: number; totalA: number; totalB: number; pull?: ReceiptPull | null | undefined; roundLength?: RoundLength | undefined };
-export type PaymentReceipt = { amountCents: number; pulls: number; refundedPulls: number; lines: ReceiptLine[]; siteUrl: string };
-export type PaymentResult = { status: string; quantity: number; refundedPulls: number; receipt?: PaymentReceipt | null | undefined };
+export type PaymentReceipt = { refundStatus?: string | null; amountCents: number; pulls: number; refundedPulls: number; lines: ReceiptLine[]; siteUrl: string };
+export type PaymentResult = { refundStatus?: string | null; status: string; quantity: number; refundedPulls: number; receipt?: PaymentReceipt | null | undefined };
 
 /** idle: nothing to track; checking: waiting for confirmation; closed: checkout window closed after a sign of payment,
  *  still checking; cancelled: window closed with no sign of payment, still checking quietly for a short while (a close
@@ -36,7 +36,7 @@ export const isWaitingPhase = (p: ConfirmPhase) => p === "checking" || p === "cl
 export const CONFIRM_MESSAGES = {
   checking: "Confirming your payment… This usually takes under a minute. Please don't pay again.",
   closed: "Checkout closed. If you paid, we're confirming it now and your pulls will appear here. Please don't pay again.",
-  cancelled: "Checkout closed. Nothing was charged. If you did pay, your pulls will appear here in a moment.",
+  cancelled: "Checkout closed. We’re checking whether your payment went through. Please don’t pay again.",
   slow: "Your payment is still being confirmed. If it went through, your pulls will appear on the rope shortly — you don't need to pay again.",
   failed: "Payment failed or expired. No pulls were applied.",
   review: "Your payment is being reviewed. No pulls have been applied yet; please do not pay again.",
@@ -139,4 +139,13 @@ export function createConfirmationPoller<R extends { status?: string | null | un
 export function totalsBefore(line: ReceiptLine) {
   const cents = line.pulls * 100, a = line.sides[0]?.id === line.sideId;
   return { a: Math.max(0, line.totalA - (a ? cents : 0)), b: Math.max(0, line.totalB - (a ? 0 : cents)) };
+}
+
+/** Only succeeded means refunded; a durable claim alone does not prove provider acceptance. */
+export function refundMessage(status: string | null | undefined, full = true) {
+  if (status === "succeeded") return full ? "You've been refunded in full." : "Your refund has been completed.";
+  if (status === "pending") return "Your refund is pending with the payment provider.";
+  if (status === "requesting") return "Your refund request is being checked. Please don't pay again.";
+  if (status === "failed" || status === "needs_review") return "Your refund needs review. Contact hello@tugg.lol; please don't pay again.";
+  return "Your refund has not been confirmed. Please don't pay again.";
 }

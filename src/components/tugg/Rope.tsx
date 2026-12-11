@@ -42,7 +42,7 @@ export function Rope({
         />
         <div className="absolute inset-y-0 left-1/2 w-px border-l-2 border-dashed border-muted-foreground/50" />
         <div
-          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-[left] duration-[1200ms] ease-[cubic-bezier(.2,1.4,.4,1)]"
+          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 motion-reduce:transition-none transition-[left] duration-[1200ms] ease-[cubic-bezier(.2,1.4,.4,1)]"
           style={{ left: `${pos}%` }}
         >
           <div className={`animate-wiggle flex flex-col items-center ${big ? "" : "scale-75"}`}>

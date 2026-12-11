@@ -1,10 +1,11 @@
+import { assertAvailable, requireFact } from "./read-result";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { creationResult, type CreationResult } from "./payments/creation-status";
 import { publicDb, config, slugify, liveOnly, resolvePaymentsEnv } from "./server-utils.server";
 import { selectedProvider, selectedProduct, paymentReadiness } from "./payments/selection.server";
 import { billingSchema } from "./payments/billing";
-import { PRODUCTS } from "./payments/catalog";
+import { PRODUCTS, pullUnits } from "./payments/catalog";
 import { TURNSTILE_ACTIONS, turnstileTokenSchema } from "./turnstile";
 import { SIDE_IMAGES_ENABLED } from "./feature-flags";
 import { cardDisplayName } from "./og/card";
@@ -107,13 +108,15 @@ export async function loadMatchups(filter?: { slug?: string; ids?: string[] }) {
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   const ids = (data ?? []).map((m) => m.id);
-  const { data: rounds } = ids.length
+  const roundsRead = ids.length
     ? await db
         .from("rounds")
         .select("id,matchup_id,ends_at,starts_at,total_a_cents,total_b_cents,pullers,extensions,round_length")
         .eq("status", "open")
         .in("matchup_id", ids)
     : { data: [] as any[] };
+  assertAvailable(roundsRead);
+  const rounds = roundsRead.data;
   const live = liveOnly();
   const [rt, st, ht] = await Promise.all([
     rounds?.length
@@ -126,6 +129,7 @@ export async function loadMatchups(filter?: { slug?: string; ids?: string[] }) {
       ? db.rpc("tugg_matchup_history", { p_live: live, p_matchups: ids })
       : Promise.resolve({ data: [] as any[] }),
   ]);
+  assertAvailable(rt, st, ht);
   const hist = new Map(
     (ht.data ?? []).map((h: any): [string, MatchupHistory] => [
       h.matchup_id,
@@ -150,7 +154,7 @@ export async function loadMatchups(filter?: { slug?: string; ids?: string[] }) {
   const stot = new Map((st.data ?? []).map((t: any) => [t.side_id, Number(t.cents)]));
   const byM = new Map(
     (rounds ?? []).map((r: any) => {
-      const t: any = rtot.get(r.id);
+      const t: any = requireFact(rtot.get(r.id));
       return [
         r.matchup_id,
         {
@@ -166,7 +170,7 @@ export async function loadMatchups(filter?: { slug?: string; ids?: string[] }) {
   return (data ?? []).map((m: any) => ({
     ...m,
     sides: [...m.sides]
-      .map((s: Side) => ({ ...s, all_time_cents: stot.get(s.id) ?? 0 }))
+      .map((s: Side) => ({ ...s, all_time_cents: requireFact(stot.get(s.id)) }))
       .sort((a: Side, b: Side) => a.position - b.position),
     round: byM.get(m.id) ?? null,
     history: hist.get(m.id) ?? null,
@@ -218,18 +222,20 @@ export const getMatchup = createServerFn({ method: "GET" })
         .order("ends_at", { ascending: false })
         .limit(30),
     ]);
+    assertAvailable(topRows, recent, countries, history);
     const top: Record<string, { name: string; cents: number }[]> = {};
     for (const s of m.sides) top[s.id] = [];
     for (const r of topRows.data ?? [])
       top[r.side_id]?.push({ name: r.name, cents: Number(r.cents) });
     const hist = history.data ?? [];
-    const ht = hist.length
-      ? ((await db.rpc("tugg_round_totals", { p_live: live, p_rounds: hist.map((h) => h.id) }))
-          .data ?? [])
-      : [];
+    const historyTotals = hist.length
+      ? await db.rpc("tugg_round_totals", { p_live: live, p_rounds: hist.map((h) => h.id) })
+      : { data: [] };
+    assertAvailable(historyTotals);
+    const ht = historyTotals.data ?? [];
     const hmap = new Map(ht.map((t: any) => [t.round_id, t]));
     const historyOut = hist.map((h) => {
-      const t: any = hmap.get(h.id);
+      const t: any = requireFact(hmap.get(h.id));
       return {
         ...h,
         round_length: roundLengthOf(h.round_length),
@@ -264,14 +270,15 @@ export const getStats = createServerFn({ method: "GET" }).handler(async () => {
     db.from("matchups").select("id", { count: "exact", head: true }).eq("status", "active"),
     db.from("rounds").select("id", { count: "exact", head: true }).eq("status", "closed"),
   ]);
-  const r = st.data?.[0];
+  assertAvailable(st, active, rounds);
+  const r = requireFact(st.data?.[0]);
   return {
     totalCents: Number(r?.total_cents ?? 0),
-    totalPulls: Number(r?.total_pulls ?? 0),
-    pullsToday: Number(r?.pulls_today ?? 0),
-    activeMatchups: active.count ?? 0,
+    totalPulls: pullUnits(Number(r.total_cents)),
+    pullsToday: pullUnits(Number(r.today_cents)),
+    activeMatchups: requireFact(active.count),
     countries: Number(r?.countries ?? 0),
-    roundsCompleted: rounds.count ?? 0,
+    roundsCompleted: requireFact(rounds.count),
   };
 });
 
@@ -370,7 +377,7 @@ export const createMatchupCheckout = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error || !m) return { error: "Could not create matchup" };
-    await supabaseAdmin.from("sides").insert([
+    const sideInsert = await supabaseAdmin.from("sides").insert([
       {
         matchup_id: m.id,
         position: 0,
@@ -386,6 +393,7 @@ export const createMatchupCheckout = createServerFn({ method: "POST" })
         color: data.b.color,
       },
     ]);
+    if (sideInsert.error) return { error: "Could not prepare matchup sides. No checkout was opened." };
     if (SIDE_IMAGES_ENABLED && (data.a.imageId || data.b.imageId)) {
       const { imageIpHash } = await import("./side-images.server");
       const { getRequest } = await import("@tanstack/react-start/server");
@@ -440,9 +448,11 @@ export const getCreationStatus = createServerFn({ method: "POST" })
     // Public-safe columns only; the outcome is decided from the stored order and matchup, never the browser.
     if (config().paymentProvider === "payglocal") {
       const result = await supabaseAdmin.from("payglocal_orders").select("status,refund_status,review_reason,matchups(slug,status,title)").eq("id", data.sessionId).eq("environment", config().paymentsEnv).maybeSingle();
+      if (result.error) throw new Error("Payment confirmation unavailable");
       return creationResult(result.data);
     }
-    const result = await supabaseAdmin.from("dodo_orders").select("status,refund_status,review_reason,moderation_failures,matchups(slug,status,title)").eq("id", data.sessionId).eq("environment", config().paymentsEnv).maybeSingle();
+    const result = await supabaseAdmin.from("dodo_orders").select("status,refund_status,review_reason,moderation_failures,reconcile_result,matchups(slug,status,title)").eq("id", data.sessionId).eq("environment", config().paymentsEnv).maybeSingle();
+    if (result.error) throw new Error("Payment confirmation unavailable");
     return creationResult(result.data);
   });
 
@@ -450,10 +460,11 @@ export const getCreationStatus = createServerFn({ method: "POST" })
 
 type Lite = { slug: string; title: string; status: string; sides: Side[] };
 async function matchupMap() {
-  const { data } = await publicDb()
+  const { data, error } = await publicDb()
     .from("matchups")
     .select("id,slug,title,status,sides(*)")
     .in("status", ["active", "retired"]);
+  assertAvailable({ error });
   return new Map(
     (data ?? []).map((m: any) => [
       m.id,
@@ -488,6 +499,7 @@ export const getLeaderboards = createServerFn({ method: "GET" }).handler(async (
       : Promise.resolve({ data: [] as any[] }),
     db.rpc("tugg_countries", { p_live: live, p_limit: 20 }),
   ]);
+  assertAvailable(biggest, today, sides, countries);
   const withM = (r: any) => {
     const m = mm.get(r.matchup_id)!;
     return {
@@ -528,7 +540,7 @@ export const getLeaderboards = createServerFn({ method: "GET" }).handler(async (
     countries: (countries.data ?? []).map((c: any) => ({
       country: c.country as string,
       cents: Number(c.cents),
-      pulls: Number(c.pulls),
+      pulls: pullUnits(Number(c.cents)),
     })),
   };
 });
@@ -572,13 +584,14 @@ function toCard(r: any, mm: Map<string, Lite>): ResultCard | null {
 
 async function withLiveTotals<T extends { id: string }>(rows: T[]) {
   if (!rows.length) return rows;
-  const { data } = await publicDb().rpc("tugg_round_totals", {
+  const { data, error } = await publicDb().rpc("tugg_round_totals", {
     p_live: liveOnly(),
     p_rounds: rows.map((r) => r.id),
   });
+  assertAvailable({ error });
   const m = new Map((data ?? []).map((t: any) => [t.round_id, t]));
   return rows.map((r) => {
-    const t: any = m.get(r.id);
+    const t: any = requireFact(m.get(r.id));
     return {
       ...r,
       total_a_cents: Number(t?.total_a_cents ?? 0),
@@ -592,7 +605,7 @@ export const getHallOfFame = createServerFn({ method: "GET" }).handler(async () 
   const mm = await matchupMap();
   const ids = [...mm.keys()];
   if (!ids.length) return { cards: [] as ResultCard[] };
-  const { data } = await publicDb()
+  const { data, error } = await publicDb()
     .from("rounds")
     .select("id,matchup_id,starts_at,ends_at,total_a_cents,total_b_cents,pullers,winner_side_id,result_note,round_length")
     .eq("status", "closed")
@@ -600,6 +613,7 @@ export const getHallOfFame = createServerFn({ method: "GET" }).handler(async () 
     .in("matchup_id", ids)
     .order("ends_at", { ascending: false })
     .limit(60);
+  assertAvailable({ error });
   return {
     cards: (await withLiveTotals(data ?? []))
       .map((r) => toCard(r, mm))
@@ -610,7 +624,7 @@ export const getHallOfFame = createServerFn({ method: "GET" }).handler(async () 
 export const getResult = createServerFn({ method: "GET" })
   .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
-    const { data: r } = await publicDb()
+    const { data: r, error } = await publicDb()
       .from("rounds")
       .select(
         "id,matchup_id,starts_at,ends_at,total_a_cents,total_b_cents,pullers,winner_side_id,result_note,round_length",
@@ -618,6 +632,7 @@ export const getResult = createServerFn({ method: "GET" })
       .eq("id", data.id)
       .eq("status", "closed")
       .maybeSingle();
+    assertAvailable({ error });
     if (!r) return null;
     const [rr] = await withLiveTotals([r]);
     return toCard(rr, await matchupMap());

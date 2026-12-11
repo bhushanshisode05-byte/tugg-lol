@@ -121,7 +121,7 @@ describe("post-payment confirmation", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(poller.state.phase).toBe("cancelled");
     expect(isEndPhase("cancelled")).toBe(false);
-    expect(CONFIRM_MESSAGES[poller.state.phase as "cancelled"]).toBe("Checkout closed. Nothing was charged. If you did pay, your pulls will appear here in a moment.");
+    expect(CONFIRM_MESSAGES[poller.state.phase as "cancelled"]).toBe("Checkout closed. We’re checking whether your payment went through. Please don’t pay again.");
     const calls = read.mock.calls.length;
     await vi.advanceTimersByTimeAsync(5000);
     expect(read.mock.calls.length).toBeGreaterThan(calls); // still checking

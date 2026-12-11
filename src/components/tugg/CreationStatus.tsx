@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { ConfirmState } from "@/lib/payments/confirmation";
+import { refundMessage, type ConfirmState } from "@/lib/payments/confirmation";
 import { CREATION_MESSAGES, creationWaitingText, type CreationResult } from "@/lib/payments/creation-status";
 
 /** Shown above the form after the checkout window closed with no sign of payment; checking carries on quietly. */
@@ -28,11 +28,12 @@ export function CreationStatusView({ state, onCheckAgain }: { state: ConfirmStat
       <p className="mt-2 text-muted-foreground">{r.title} is ready for pulls.</p>
       <Link to="/m/$slug" params={{ slug: r.slug }} className="mt-6 inline-block rounded-full bg-primary px-6 py-3 font-bold text-primary-foreground">Go to your rope</Link>
     </>);
-  if (phase === "paid" && r?.status === "rejected")
+  if (r?.status === "rejected")
     return wrap(<>
       <h1 className="font-display text-4xl font-extrabold">Not approved</h1>
       <p className="mt-2 text-muted-foreground">{r.reason || "This matchup breaks our rules."}</p>
-      <p className="mt-2 text-sm">{r.refunded ? "You've been refunded in full." : "A full refund is on its way."}</p>
+      <p className="mt-2 text-sm">{refundMessage(r.refunded ? "succeeded" : r.refundStatus)}</p>
+      {phase === "slow" && <Button variant="outline" size="sm" className="mt-4" onClick={onCheckAgain}>Check again</Button>}
       <Link to="/rules" className="mt-6 inline-block text-primary underline">See what's allowed</Link>
     </>);
   if (phase === "paid" && r?.status === "refunded")

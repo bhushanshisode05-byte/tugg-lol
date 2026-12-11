@@ -14,7 +14,7 @@ import { openDodoOverlay } from "@/lib/payments/dodo-overlay";
 import { paymentStatementText } from "@/lib/payments/copy";
 import { usePaymentConfirmation } from "@/hooks/use-payment-confirmation";
 import { PaymentConfirmation } from "./PaymentReceipt";
-import { BASKET_MAX_MATCHUPS, BASKET_MAX_PULLS, BASKET_MIN_PULLS, BASKET_QUICK_PICKS, basketTotal, isWholeBasketAmount, splitPulls } from "@/lib/payments/basket";
+import { BASKET_MAX_MATCHUPS, BASKET_MAX_PULLS, BASKET_MIN_PULLS, BASKET_QUICK_PICKS, basketTotal, isWholeBasketAmount, parseBasketAmount, splitPulls } from "@/lib/payments/basket";
 import type { Side } from "@/lib/tugg.functions";
 import { AvailabilityNote, type AvailabilityStatus } from "./AvailabilityNote";
 
@@ -33,7 +33,8 @@ export function BasketPullPanel({ matchupId, title, sides, slug, paused, onPulle
   const [environment, setEnvironment] = useState<"sandbox" | "live">("sandbox");
   const ts = useRef<TurnstileHandle>(null), funnelId = useRef(""), section = useRef<HTMLElement>(null), viewed = useRef(false), completed = useRef(false);
   const total = basketTotal(lines);
-  const valid = isWholeBasketAmount(total) && lines.every((l) => l.sideId && l.pulls >= 1) && new Set(lines.map((l) => l.matchupId)).size === lines.length;
+  const customInvalid = custom !== "" && parseBasketAmount(custom) === null;
+  const valid = !customInvalid && isWholeBasketAmount(total) && lines.every((l) => l.sideId && l.pulls >= 1) && new Set(lines.map((l) => l.matchupId)).size === lines.length;
   const emit = (step: Step, bundle = total, mode: "none" | "drawer" | "redirect" = "none") => {
     if (!funnelId.current) funnelId.current = crypto.randomUUID();
     if (!isWholeBasketAmount(bundle)) return Promise.resolve();
@@ -64,15 +65,15 @@ export function BasketPullPanel({ matchupId, title, sides, slug, paused, onPulle
   return <section ref={section} className="mt-8 border-y-2 border-foreground py-6" aria-label="Pull the rope">
     <h2 className="font-display text-2xl font-extrabold">Pull the rope</h2>
     <p className="mt-2 text-muted-foreground">From $5 · $1 per pull. One payment can cover up to {BASKET_MAX_MATCHUPS} different matchups, applied immediately after confirmed payment. No stored balance.</p>
-    <PaymentConfirmation state={confirm.state} onCheckAgain={confirm.checkAgain} dismissed={dismissed} onDismiss={() => setDismissed(true)} paidText={(() => { const r = confirm.state.result; if (!r) return "Pulls applied to your chosen sides."; return r.refundedPulls > 0 ? `${r.quantity - r.refundedPulls} pulls applied. ${r.refundedPulls} pulls are being refunded because a matchup stopped taking pulls before your payment was applied.` : `${r.quantity} pulls applied to your chosen sides.`; })()} />
+    <PaymentConfirmation state={confirm.state} onCheckAgain={confirm.checkAgain} dismissed={dismissed} onDismiss={() => setDismissed(true)} paidText={(() => { const r = confirm.state.result; if (!r) return "Pulls applied to your chosen sides."; return r.refundedPulls > 0 ? `${r.quantity - r.refundedPulls} pulls applied. ${r.refundedPulls} pulls could not be applied.` : `${r.quantity} pulls applied to your chosen sides.`; })()} />
     <div className="mt-4 grid grid-cols-4 gap-2">
       {BASKET_QUICK_PICKS.map((p) => <Button key={p} variant={p === total ? "default" : "outline"} aria-pressed={p === total} onClick={() => { setCustom(""); setTotal(p); }} className="h-auto flex-col py-3"><span className="font-mono text-xl">${p}</span><span>{p} pulls</span></Button>)}
       <label className="flex flex-col justify-center rounded-md border border-input px-2 py-1 text-xs text-muted-foreground">Custom $
-        <Input aria-label="Custom amount in dollars" inputMode="numeric" placeholder="5–500" value={custom} className="mt-1 h-8 border-0 p-0 font-mono text-base text-foreground shadow-none focus-visible:ring-0"
-          onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 3); setCustom(v); const n = Number(v); if (isWholeBasketAmount(n)) setTotal(n); }} />
+        <Input aria-label="Custom amount in dollars" inputMode="numeric" aria-invalid={customInvalid} aria-describedby={customInvalid ? "basket-custom-error" : undefined} placeholder="5–500" value={custom} className="mt-1 h-8 border-0 p-0 font-mono text-base text-foreground shadow-none focus-visible:ring-0"
+          onChange={(e) => { const v = e.target.value; setCustom(v); const n = parseBasketAmount(v); if (n !== null) setTotal(n); }} />
       </label>
     </div>
-    {custom && !isWholeBasketAmount(Number(custom)) && <p className="mt-2 text-sm text-destructive">Enter a whole dollar amount from ${BASKET_MIN_PULLS} to ${BASKET_MAX_PULLS}.</p>}
+    {customInvalid && <p id="basket-custom-error" role="alert" className="mt-2 text-sm text-destructive">Enter a whole dollar amount from ${BASKET_MIN_PULLS} to ${BASKET_MAX_PULLS}.</p>}
     <ol className="mt-5 space-y-4">
       {lines.map((l, i) => <li key={l.matchupId} className="rounded-xl border border-border p-3">
         <div className="flex items-center justify-between gap-2"><p className="font-semibold">{l.title}</p>

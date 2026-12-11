@@ -201,7 +201,7 @@ describe("daily recap on a weekly-round site", () => {
       { title: "Notion vs Obsidian", slug: "notion-vs-obsidian", a: "Notion", b: "Obsidian", a_cents: 2500, b_cents: 500, pullers: 2, winner: "Notion", note: null, length: "weekly" },
       { title: "Pizza vs Burgers", slug: "pizza-vs-burgers", a: "Pizza", b: "Burgers", a_cents: 0, b_cents: 0, pullers: 0, winner: null, note: "empty", length: "weekly" },
     ] });
-    expect(s).toBe("On November 22, 2026 (UTC), there was no activity on Tugg: no pulls were made. 2 weekly rounds closed at 00:00 UTC: Notion won Notion vs Obsidian $25 to $5.");
+    expect(s).toBe("On November 22, 2026 (UTC), there was no activity on Tugg: no pulls were made. 2 weekly rounds closed around 00:00 UTC: Notion won Notion vs Obsidian $25 to $5.");
   });
   it("publishes a dated recap and pings IndexNow on a mid-week day with no round closing", async () => {
     reset();
@@ -212,7 +212,7 @@ describe("daily recap on a weekly-round site", () => {
     const saved = state.writes.find((w) => w.table === "recaps" && w.op === "upsert")!.payload;
     expect(saved.day).toBe("2026-11-11");
     expect(saved.facts.rounds).toEqual([]);
-    expect(saved.facts.activity).toEqual([{ title: "Notion vs Obsidian", slug: "notion-vs-obsidian", a: "Notion", b: "Obsidian", a_cents: 2500, b_cents: 0, pulls: 1 }]);
+    expect(saved.facts.activity).toEqual([{ title: "Notion vs Obsidian", slug: "notion-vs-obsidian", a: "Notion", b: "Obsidian", a_cents: 2500, b_cents: 0, pulls: 25 }]);
     expect(saved.summary).toContain("The most pulled rope was Notion vs Obsidian at $25.");
     expect(state.pings).toHaveLength(1);
     expect(state.pings[0]).toEqual(expect.arrayContaining(["/recap", "/recap/2026-11-11", "/m/notion-vs-obsidian", "/rivalries/notion-vs-obsidian"]));

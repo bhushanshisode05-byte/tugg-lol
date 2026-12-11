@@ -7,13 +7,13 @@ import { receiptHeadline } from "@/lib/og/card";
 import { currentRound } from "@/lib/rounds";
 import { ENGAGEMENT_DISCLOSURE } from "@/lib/engagement/rules";
 import { X } from "lucide-react";
-import { CONFIRM_MESSAGES, isWaitingPhase, totalsBefore, type ConfirmState, type PaymentReceipt as Receipt, type ReceiptLine } from "@/lib/payments/confirmation";
+import { CONFIRM_MESSAGES, refundMessage, isWaitingPhase, totalsBefore, type ConfirmState, type PaymentReceipt as Receipt, type ReceiptLine } from "@/lib/payments/confirmation";
 
 /** Rope that starts where it was before this payment and slides to its new position. */
 function RopeMove({ line }: { line: ReceiptLine }) {
   const before = totalsBefore(line);
   const [totals, setTotals] = useState(before);
-  useEffect(() => { const t = setTimeout(() => setTotals({ a: line.totalA, b: line.totalB }), 80); return () => clearTimeout(t); }, [line.totalA, line.totalB]);
+  useEffect(() => { if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setTotals({ a: line.totalA, b: line.totalB }); return; } const t = setTimeout(() => setTotals({ a: line.totalA, b: line.totalB }), 80); return () => clearTimeout(t); }, [line.totalA, line.totalB]);
   return <Rope sides={line.sides} a={totals.a} b={totals.b} />;
 }
 
@@ -42,7 +42,7 @@ function LineResult({ line, siteUrl }: { line: ReceiptLine; siteUrl: string }) {
 /** Receipt and payoff after a confirmed payment. `extras` is a reserved slot (e.g. future badges); nothing renders there today. */
 export function PaymentReceipt({ receipt, extras }: { receipt: Receipt; extras?: ReactNode }) {
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => { ref.current?.scrollIntoView?.({ behavior: "smooth", block: "center" }); }, []);
+  useEffect(() => { ref.current?.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); }, []);
   const single = receipt.lines.length === 1 ? receipt.lines[0] : undefined;
   const sideName = single?.sides.find((s) => s.id === single.sideId)?.name;
   const applied = receipt.pulls - receipt.refundedPulls;
@@ -62,7 +62,7 @@ export function PaymentReceipt({ receipt, extras }: { receipt: Receipt; extras?:
         <div><dt className="text-muted-foreground">{single ? "Matchup" : "Matchups"}</dt><dd className="font-semibold">{single ? single.title : `${receipt.lines.length} matchups`}</dd></div>
       </dl>
     </div>
-    {receipt.refundedPulls > 0 && <p className="mt-3 text-sm">{receipt.refundedPulls} pulls are being refunded because a matchup stopped taking pulls before your payment was applied.</p>}
+    {receipt.refundedPulls > 0 && <p className="mt-3 text-sm">{receipt.refundedPulls} pulls could not be applied because a matchup stopped taking pulls. {refundMessage(receipt.refundStatus, receipt.refundedPulls === receipt.pulls)}</p>}
     <div className="mt-4 space-y-3">{receipt.lines.map((line) => <LineResult key={line.matchupId} line={line} siteUrl={receipt.siteUrl} />)}</div>
     <p className="mt-3 text-xs text-muted-foreground" data-engagement-disclosure>{ENGAGEMENT_DISCLOSURE}</p>
   </section>;
@@ -77,8 +77,11 @@ function DismissButton({ onDismiss }: { onDismiss: () => void }) {
 export function PaymentConfirmation({ state, paidText, onCheckAgain, extras, onDismiss, dismissed = false }: { state: ConfirmState; paidText: string; onCheckAgain: () => void; extras?: ReactNode; onDismiss?: () => void; dismissed?: boolean }) {
   const { phase, result } = state;
   if (phase === "idle") return null;
+  if (phase === "paid" && result?.status === "refunded") return <p role="status" className="mt-3 font-semibold">{refundMessage("succeeded")} No pulls were applied.</p>;
+  if (phase === "review" && result?.refundStatus) return <p role="status" className="mt-3 font-semibold">{refundMessage(result.refundStatus)} No pulls were applied.</p>;
   if (phase === "paid") return result?.receipt && result.receipt.lines.length ? <PaymentReceipt receipt={result.receipt} extras={extras} /> : <p role="status" className="mt-3 font-semibold">{paidText}</p>;
   if (isWaitingPhase(phase) && dismissed) return null;
+  if (isWaitingPhase(phase) && result?.refundStatus) return <div role="status" className="mt-3 font-semibold">{refundMessage(result.refundStatus)} No pulls were applied.{phase === "slow" && <Button variant="outline" size="sm" className="mt-2" onClick={onCheckAgain}>Check again</Button>}</div>;
   const dismiss = onDismiss && isWaitingPhase(phase) ? <DismissButton onDismiss={onDismiss} /> : null;
   if (phase === "slow") return <div className="mt-3 flex items-start gap-2 rounded-xl border border-border bg-card p-3">
     <div role="status" className="min-w-0 flex-1">

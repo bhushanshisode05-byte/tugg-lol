@@ -14,12 +14,14 @@ export type CreationResult = {
   title: string;
   reason: string | null;
   refunded: boolean;
+  refundStatus?: string | null;
 };
 
 type StoredCreation = {
   status: string;
   refund_status: string | null;
   review_reason: string | null;
+  reconcile_result?: string | null;
   moderation_failures?: number | null | undefined;
   matchups: { slug: string; status: string; title: string } | null;
 };
@@ -29,16 +31,16 @@ export function creationResult(o: StoredCreation | null | undefined): CreationRe
   const m = o.matchups, refunded = o.refund_status === "succeeded";
   const status: CreationOutcome =
     o.status === "failed" || o.status === "expired" ? "failed"
-    : m.status === "active" || m.status === "retired" ? "live"
+    : (m.status === "active" || m.status === "retired") && o.reconcile_result !== "creation_setup_pending" ? "live"
     : m.status === "rejected" ? "rejected"
     : refunded ? "refunded"
     : "waiting";
-  return { status, paid: o.status === "paid", delayed: (o.moderation_failures ?? 0) > 0, slug: m.slug, title: m.title, reason: status === "rejected" ? o.review_reason : null, refunded };
+  return { status, paid: o.status === "paid", delayed: (o.moderation_failures ?? 0) > 0, slug: m.slug, title: m.title, reason: status === "rejected" ? o.review_reason : null, refunded, refundStatus: o.refund_status };
 }
 
 /** Final outcomes end checking ("paid" here means "the outcome is known"); everything else keeps checking. */
 export const creationPhase = (r: CreationResult): ConfirmPhase | null =>
-  r.status === "failed" ? "failed" : r.status === "waiting" ? null : "paid";
+  r.status === "failed" ? "failed" : r.status === "waiting" || (r.status === "rejected" && ["pending", "requesting"].includes(r.refundStatus ?? "")) ? null : "paid";
 export const creationConfirmed = (r: CreationResult) => r.paid;
 
 export const CREATION_MESSAGES = {
@@ -46,7 +48,7 @@ export const CREATION_MESSAGES = {
   moderating: "Payment confirmed. We're checking your matchup against the rules; it goes live as soon as it passes.",
   delayed: "Payment confirmed. Our automatic check is taking longer than usual, so we're retrying. Your matchup goes live as soon as it passes; if it isn't approved, you'll be refunded in full. You don't need to pay again.",
   closed: "Checkout closed. If you paid, we're confirming it now and your matchup will appear here. Please don't pay again.",
-  cancelled: "Checkout closed. Nothing was charged. If you did pay, your matchup will appear here in a moment.",
+  cancelled: "Checkout closed. We’re checking whether your payment went through. Please don’t pay again.",
   slow: "Your payment is still being confirmed. If it went through, your matchup will appear here; you don't need to pay again.",
   failed: "No matchup was activated and nothing was applied. You can submit again.",
   refunded: "Your matchup wasn't published and your payment has been refunded in full.",

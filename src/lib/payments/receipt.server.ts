@@ -3,7 +3,7 @@ import { config } from "../server-utils.server";
 import { loadMatchups } from "../tugg.functions";
 import type { PaymentReceipt, ReceiptLine, ReceiptPull } from "./confirmation";
 
-type Order = { id: string; kind: string; quantity: number; expected_cents: number; basket_refund_cents: number; side_id: string | null };
+type Order = { refund_status?: string | null; id: string; kind: string; quantity: number; expected_cents: number; basket_refund_cents: number; side_id: string | null };
 
 /** Receipt for a paid order from public matchup data only: no buyer email, display name or payment references. */
 export async function dodoReceipt(db: SupabaseClient<any>, order: Order): Promise<PaymentReceipt | null> {
@@ -25,7 +25,7 @@ export async function dodoReceipt(db: SupabaseClient<any>, order: Order): Promis
     if (!m || !m.sides.some((s) => s.id === p.sideId)) return [];
     return [{ matchupId: m.id, slug: m.slug, title: m.title, sides: m.sides, sideId: p.sideId, pulls: p.pulls, totalA: m.round?.total_a_cents ?? 0, totalB: m.round?.total_b_cents ?? 0, pull: pulls.get(p.session) ?? null, roundLength: m.round?.round_length }];
   });
-  return { amountCents: order.expected_cents, pulls: order.quantity, refundedPulls: Math.floor(order.basket_refund_cents / 100), lines, siteUrl: config().siteUrl || "https://tugg.lol" };
+  return { refundStatus: order.refund_status ?? null, amountCents: order.expected_cents, pulls: order.quantity, refundedPulls: Math.floor(order.basket_refund_cents / 100), lines, siteUrl: config().siteUrl || "https://tugg.lol" };
 }
 
 /** Public pull ids and their snapshot totals only; the session key is used for lookup and never returned. */

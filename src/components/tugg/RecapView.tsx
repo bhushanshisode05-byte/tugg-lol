@@ -35,7 +35,7 @@ export function RecapView({ recap, archive }: { recap: Recap | null; archive: { 
       <DigestForm />
       {archive.length > 0 && (
         <section className="mt-12">
-          <h2 className="font-display text-2xl font-extrabold">Archive</h2>
+          <h2 className="font-display text-2xl font-extrabold">Archive · latest 90 recaps</h2>
           <ul className="mt-3 divide-y divide-border">
             {archive.map((a) => (
               <li key={a.day} className="py-3">
@@ -76,7 +76,7 @@ function Facts({ recap }: { recap: Recap }) {
     <div className="mt-8 grid gap-6 md:grid-cols-2">
       {champs.length > 0 && (
         <section className="rounded-xl border border-border p-4">
-          <h2 className="mb-2 font-bold">Rounds closed at 00:00 UTC</h2>
+          <h2 className="mb-2 font-bold">Rounds closed around 00:00 UTC</h2>
           <ul className="space-y-2 text-sm">
             {champs.slice(0, 10).map((r) => (
               <li key={r.slug}>

@@ -27,6 +27,8 @@ export const basketLinesSchema = z
       ctx.addIssue({ code: "custom", message: `Choose between $${BASKET_MIN_PULLS} and $${BASKET_MAX_PULLS}.` });
   });
 export const basketTotal = (lines: { pulls: number }[]) => lines.reduce((sum, l) => sum + l.pulls, 0);
+export const parseBasketAmount = (value: string): number | null =>
+  /^[1-9][0-9]{0,2}$/.test(value) && isWholeBasketAmount(Number(value)) ? Number(value) : null;
 export const isWholeBasketAmount = (n: number) => Number.isInteger(n) && n >= BASKET_MIN_PULLS && n <= BASKET_MAX_PULLS;
 
 /** Splits a total evenly across lines, extra pulls to the first lines. Every line gets at least one. */

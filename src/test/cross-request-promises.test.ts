@@ -14,7 +14,7 @@ function serverFiles(dir: string): string[] {
 
 describe("server code keeps no promise across requests", () => {
   it("no module-level variable or cache holds a promise", () => {
-    const offenders = serverFiles("src/lib").flatMap((file) =>
+    const offenders = [...serverFiles("src/lib"), "src/server.ts"].flatMap((file) =>
       readFileSync(file, "utf8")
         .split("\n")
         .map((line, i) => ({ line, at: `${file}:${i + 1}` }))

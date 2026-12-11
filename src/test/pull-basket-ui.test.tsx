@@ -55,3 +55,18 @@ it("flag on sends the allocation with one side per matchup", async () => {
   expect(mocks.buyPullBasket.mock.calls[0]?.[0].data.lines).toEqual([{ matchupId: "32345678-1234-4234-8234-123456789abc", sideId: sides[1].id, pulls: 10 }]);
   expect(mocks.buyImmediateBundle).not.toHaveBeenCalled();
 });
+
+it.each(["4", "501", "1001", "7.50", "5.0", "-5", "1e2", " 5", "0005"])("invalid basket input %s stays visible and prevents paying the prior selection", async value => {
+ mocks.getPaymentStatus.mockResolvedValue({environment:"sandbox",provider:"dodo",ready:true,basket:true});
+ panel(); const input=await screen.findByRole("textbox",{name:"Custom amount in dollars"});
+ fireEvent.click(screen.getByText("Mock security check"));
+ fireEvent.change(input,{target:{value:"17"}});
+ expect(screen.getByRole("button",{name:/Pay \$17/})).toBeEnabled();
+ fireEvent.change(input,{target:{value}});
+ expect(input).toHaveValue(value); expect(input).toHaveAttribute("aria-invalid","true");
+ expect(input).toHaveAccessibleDescription("Enter a whole dollar amount from $5 to $500.");
+ expect(screen.getByRole("button",{name:/Pay \$17/})).toBeDisabled();
+ expect(mocks.buyPullBasket).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"$10 10 pulls"}));
+ expect(screen.getByRole("button",{name:/Pay \$10/})).toBeEnabled();
+});
