@@ -1,6 +1,7 @@
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import { config } from "../server-utils.server";
 import { createDodoProvider } from "./dodo.server";
+import { sendRefundNotice } from "../app-email.server";
 import { processDodoEvent } from "./fulfillment.server";
 
 export async function reconcileDodo() {
@@ -12,10 +13,10 @@ export async function reconcileDodo() {
   // The legacy RPC excludes approved-but-incomplete creations and paid orders older than 24h.
   // Supplement it with bounded service-only reads; no new schema or blind refund retries.
   const cutoff = new Date(Date.now() - 3600_000).toISOString();
-  const recovery = await db.from("dodo_orders").select("id,checkout_id,payment_id,reconcile_count")
+  const recovery = await db.from("dodo_orders").select("id,checkout_id,payment_id,reconcile_count,refund_status,refund_id,kind")
     .eq("environment", environment).is("wallet_id", null).not("checkout_id", "is", null)
-    .or("and(status.eq.paid,kind.in.(standard,featured),refund_status.is.null),and(status.eq.needs_review,review_reason.eq.matchup_inactive,refund_status.is.null)")
-    .or("reconcile_result.is.null,reconcile_result.neq.creation_complete")
+    .or("and(status.eq.paid,kind.in.(standard,featured),refund_status.is.null),and(status.eq.needs_review,review_reason.eq.matchup_inactive,refund_status.is.null),refund_status.not.is.null")
+    .or("reconcile_result.is.null,and(reconcile_result.neq.creation_complete,reconcile_result.neq.refund_notice_complete)")
     .or(`reconciled_at.is.null,reconciled_at.lt.${cutoff}`)
     .or(`processing_until.is.null,processing_until.lt.${new Date().toISOString()}`)
     .order("reconciled_at", { ascending: true, nullsFirst: true }).limit(10);
@@ -27,6 +28,10 @@ export async function reconcileDodo() {
   await Promise.all(candidates.map(async row => {
     let result = "pending";
     try {
+      if ('refund_status' in row && ["succeeded", "failed"].includes(String(row.refund_status))) {
+        const notice = await sendRefundNotice(row.id, environment, "dodo");
+        result = notice.sent || ["duplicate", "recipient_suppressed", "not_due"].includes(notice.reason ?? "") ? "refund_notice_complete" : "refund_notice_pending";
+      } else {
       const session = await provider.checkoutStatus?.(row.checkout_id);
       const paymentId = row.payment_id || session?.payment_id;
       if (paymentId) {
@@ -42,7 +47,9 @@ export async function reconcileDodo() {
           result = awaiting ? (stored.data.review_allowed === true ? "creation_setup_pending" : "moderation_pending") : stored.data.status;
           if (result === "paid") finalized++;
           if (stored.data.reconcile_result === "creation_complete") result = "creation_complete";
+          if (stored.data.refund_status && stored.data.status === "paid") result = "refund_pending";
         }
+      }
       }
     } catch { result = "error"; errors++; }
     const saved = await db.from("dodo_orders").update({ reconciled_at: new Date().toISOString(), reconcile_count: row.reconcile_count+1, reconcile_result: result }).eq("id",row.id);

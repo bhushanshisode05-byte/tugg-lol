@@ -32,6 +32,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           filters.push([k, v]);
           return q;
         },
+        gt() { return q; },
         is() {
           return q;
         },
@@ -39,11 +40,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           return { error: null, data: table === "dodo_orders" ? state.order : state.matchup };
         },
         async maybeSingle() {
-          const claimed = state.refundClaim;
-          state.refundClaim = false;
+          const claimed = update?.refund_status === "requesting" ? state.refundClaim : true;
+          if (update?.refund_status === "requesting") state.refundClaim = false;
+          if (update && table === "dodo_orders") Object.assign(state.order, update);
           return { error: null, data: claimed ? { id: state.order.id } : null };
         },
         then(resolve: any) {
+          if (update && table === "dodo_orders") Object.assign(state.order,update);
+          if (update && table === "matchups") Object.assign(state.matchup,update);
           resolve({ error: null, data: null });
         },
       };
@@ -110,7 +114,7 @@ beforeEach(() => {
   state.updates = [];
   state.allowed = true;
   state.refundClaim = true;
-  state.rpc.mockReset().mockResolvedValue({ error: null, data: true });
+  state.rpc.mockReset().mockImplementation(async (name, args) => { if(name === "claim_dodo_immediate_order") Object.assign(state.order,{processing_key:args.p_key,processing_until:new Date(Date.now()+120000).toISOString()}); return {error:null,data:true}; });
 });
 describe("mocked Dodo fulfillment", () => {
   it.each([

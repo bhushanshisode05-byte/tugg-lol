@@ -1,9 +1,13 @@
+import { reconcileClaimedRefund } from "./refund-reconcile.server";
+import { refundPending } from "./refund-state";
+import { assertPaymentLease, ownedOrderUpdate, writeOwnedOrder, type PaymentLease } from "./lease.server";
+import { verifiedRefund } from "./refund-state";
 import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
 import type { PaymentProvider, VerifiedPayment } from "./provider";
 import { parseBasketMetadata } from "./basket";
 
 type Event = { type: string; data: { payment_id: string; refund_id?: string | undefined } };
-type Order = { id: string; kind: string; environment: string; wallet_id: string | null; status: string; product_id: string; expected_cents: number; quantity: number; basket_refund_cents: number; refund_status: string | null };
+type Order = { id: string; kind: string; environment: string; wallet_id: string | null; status: string; product_id: string; expected_cents: number; quantity: number; basket_refund_cents: number; refund_status: string | null; refund_id?: string | null; review_reason?: string | null; checkout_id?: string | null };
 function checked(result: { error: { message: string } | null }) {
   if (result.error) throw new Error("Payment processing unavailable");
 }
@@ -26,7 +30,7 @@ export function basketFacts(payment: VerifiedPayment) {
 }
 
 /** Basket orders: the caller already holds the order lease and verified payment identity. */
-export async function processBasketEvent(event: Event, payment: VerifiedPayment, order: Order, provider: PaymentProvider) {
+export async function processBasketEvent(event: Event, payment: VerifiedPayment, order: Order, provider: PaymentProvider, lease: PaymentLease) {
   const id = order.id;
   if (order.wallet_id || order.environment !== provider.environment || payment.metadata["tugg_environment"] !== provider.environment || payment.metadata["tugg_kind"] !== "basket")
     throw new Error("Payment does not match order");
@@ -37,16 +41,18 @@ export async function processBasketEvent(event: Event, payment: VerifiedPayment,
   }
   if (event.type === "payment.failed") {
     if (payment.status !== "failed" && payment.status !== "cancelled") throw new Error("Failure not confirmed");
-    checked(await db.from("dodo_orders").update({ status: "failed" }).eq("id", id).eq("status", "pending"));
+    if (order.status === "pending") await writeOwnedOrder(db, lease, { status: "failed" });
     return;
   }
   if (event.type === "refund.failed" || event.type === "refund.succeeded") {
     if (!event.data.refund_id) throw new Error("Refund reference missing");
+    if (order.refund_id && order.refund_id !== event.data.refund_id) throw new Error("Refund reference mismatch");
+    if (order.refund_status === "succeeded" && event.type === "refund.failed") return;
     const refund = provider.refundStatus ? await provider.refundStatus(event.data.refund_id) : payment.refunds?.find((r) => r.refund_id === event.data.refund_id);
     if (refund && "payment_id" in refund && refund.payment_id !== payment.payment_id) throw new Error("Refund payment mismatch");
-    if (!refund || refund.status !== (event.type === "refund.succeeded" ? "succeeded" : "failed")) throw new Error("Refund not verified");
+    if (!refund || refund.refund_id !== event.data.refund_id || refund.status !== (event.type === "refund.succeeded" ? "succeeded" : "failed")) throw new Error("Refund not verified");
     if (event.type === "refund.succeeded" && (refund.currency !== "USD" || refund.amount !== order.basket_refund_cents)) throw new Error("Refund amount or currency mismatch");
-    checked(await db.from("dodo_orders").update({ refund_id: event.data.refund_id, refund_status: event.type === "refund.succeeded" ? "succeeded" : "failed" }).eq("id", id));
+    await writeOwnedOrder(db, lease, { refund_id: event.data.refund_id, refund_status: event.type === "refund.succeeded" ? "succeeded" : "failed" });
     if (event.type === "refund.failed") {
       try { await (await import("../app-email.server")).sendOwnerAlert("refund_review", id, provider.environment); } catch { /* refund outcome unchanged */ }
     }
@@ -54,28 +60,41 @@ export async function processBasketEvent(event: Event, payment: VerifiedPayment,
     return;
   }
   if (event.type !== "payment.succeeded") return;
+  if (payment.status !== "succeeded") throw new Error("Payment not confirmed");
+  if (payment.currency !== "USD" || payment.total_amount !== order.expected_cents) throw new Error("Payment does not match order");
+  if (order.review_reason === "late_payment" || order.status === "needs_review") return;
   if (["failed", "expired"].includes(order.status)) {
+    await writeOwnedOrder(db, lease, { status: "needs_review", review_reason: "late_payment", provider_status: "succeeded", paid_at: new Date().toISOString() });
     checked(await db.from("events").insert({ kind: "dodo_late_payment_review", detail: { orderId: id, environment: provider.environment } }));
     return;
   }
   if (payment.status !== "succeeded") throw new Error("Payment not confirmed");
   if (order.status === "pending") {
     // Every integrity check and every pull happen inside this one locked SQL transaction.
+    await assertPaymentLease(db, lease);
     checked(await db.rpc("apply_dodo_basket", { p_order: id, p_payment: payment.payment_id, p_env: provider.environment, p_facts: basketFacts(payment) }));
   }
-  const fresh = await db.from("dodo_orders").select("status,basket_refund_cents,refund_status,product_id").eq("id", id).single();
+  const fresh = await db.from("dodo_orders").select("status,basket_refund_cents,refund_status,refund_id,product_id").eq("id", id).single();
   checked(fresh);
   const row = fresh.data;
-  if (!row || row.status !== "paid" || row.basket_refund_cents <= 0 || row.refund_status) return;
+  if (!row || row.status !== "paid" || row.basket_refund_cents <= 0) return;
+  if (row.refund_status) {
+    if (refundPending(row.refund_status) || row.refund_status === "needs_review") await reconcileClaimedRefund(lease, provider, payment.payment_id, row.basket_refund_cents, row.refund_id, false);
+    return;
+  }
   // Dodo refund idempotency is undocumented: claim once durably, never blindly retry an ambiguous POST.
-  const claim = await db.from("dodo_orders").update({ refund_status: "requesting" }).eq("id", id).is("refund_status", null).select("id").maybeSingle();
+  const claim = await ownedOrderUpdate(db, lease, { refund_status: "requesting" }).is("refund_status", null).select("id").maybeSingle();
   checked(claim);
   if (!claim.data) return;
   try {
     const refund = await provider.refund(payment.payment_id, id, { itemId: row.product_id, cents: row.basket_refund_cents, reason: BASKET_REFUND_REASON });
-    checked(await db.from("dodo_orders").update({ refund_id: refund.refundId, refund_status: refund.status }).eq("id", id));
+    if (!refund.refundId || !["pending", "failed", "succeeded"].includes(refund.status)) throw new Error("Refund outcome requires review");
+    await writeOwnedOrder(db, lease, { refund_id: refund.refundId, refund_status: refund.status === "succeeded" ? "pending" : refund.status });
+    const status = refund.status === "succeeded" ? (await verifiedRefund(provider, refund.refundId, payment.payment_id, row.basket_refund_cents)).status : refund.status;
+    await writeOwnedOrder(db, lease, { refund_status: status });
+    if (status === "failed") checked(await db.from("events").insert({ kind: "refund_error", detail: { orderId: id, reason: "Dodo partial refund failed; manual review required" } }));
   } catch {
-    checked(await db.from("dodo_orders").update({ refund_status: "needs_review" }).eq("id", id));
+    await writeOwnedOrder(db, lease, { refund_status: "needs_review" });
     checked(await db.from("events").insert({ kind: "refund_error", detail: { orderId: id, reason: "Dodo partial basket refund needs verification before retry" } }));
   }
 }

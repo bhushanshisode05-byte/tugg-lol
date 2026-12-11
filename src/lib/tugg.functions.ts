@@ -447,11 +447,11 @@ export const getCreationStatus = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Public-safe columns only; the outcome is decided from the stored order and matchup, never the browser.
     if (config().paymentProvider === "payglocal") {
-      const result = await supabaseAdmin.from("payglocal_orders").select("status,refund_status,review_reason,matchups(slug,status,title)").eq("id", data.sessionId).eq("environment", config().paymentsEnv).maybeSingle();
+      const result = await supabaseAdmin.from("payglocal_orders").select("status,refund_status,review_reason,review_allowed,reconcile_result,provider_status,matchups(slug,status,title)").eq("id", data.sessionId).eq("environment", config().paymentsEnv).maybeSingle();
       if (result.error) throw new Error("Payment confirmation unavailable");
       return creationResult(result.data);
     }
-    const result = await supabaseAdmin.from("dodo_orders").select("status,refund_status,review_reason,moderation_failures,reconcile_result,matchups(slug,status,title)").eq("id", data.sessionId).eq("environment", config().paymentsEnv).maybeSingle();
+    const result = await supabaseAdmin.from("dodo_orders").select("status,refund_status,review_reason,review_allowed,provider_status,moderation_failures,reconcile_result,matchups(slug,status,title)").eq("id", data.sessionId).eq("environment", config().paymentsEnv).maybeSingle();
     if (result.error) throw new Error("Payment confirmation unavailable");
     return creationResult(result.data);
   });

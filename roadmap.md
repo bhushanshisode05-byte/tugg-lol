@@ -1,5 +1,13 @@
 # Tugg roadmap
 
+## Step A provider correctness (2026-12-11; mocked engineering only)
+- [ ] Fix the reported exact-optional refund receipt type error before continuing; leave unrelated pre-existing errors untouched.
+- [ ] PayGlocal inactive-pull holds, approved-creation recovery, bounded paid-obligation reconciliation and truthful refund states.
+- [ ] Dodo late/review replay guards, verified refund completion, fenced order/refund transitions and independent refund notices.
+- [ ] Private owner review visibility and partial-refund polling that preserves applied receipts.
+- [ ] Focused regressions, full safe Vitest, lint versus HEAD, diff review and documentation of actual results.
+- [ ] Gates: no migrations, production/provider requests, historical repair, live email/jobs, settings or publishing. Full cross-table transaction fencing and PayGlocal review-status schema remain migration-dependent; no guessed refund lookup.
+
 ## Read-only audit remediation (2026-12-11; local verification only)
 - [x] P0: durable single-side refund/review recovery, recoverable paid creation, truthful confirmation states and regression tests.
 - [x] P1 application fixes: individual counts derived from aggregate cents, strict basket input, and unavailable reads that cannot become zero facts. SQL count definitions remain unchanged.

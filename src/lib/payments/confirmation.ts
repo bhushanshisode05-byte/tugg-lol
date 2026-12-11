@@ -14,7 +14,7 @@ export type PaymentResult = { refundStatus?: string | null; status: string; quan
  *  still checking; cancelled: window closed with no sign of payment, still checking quietly for a short while (a close
  *  never proves nothing was paid); slow: stopped checking without an answer (calm, never an error); the rest are end states. */
 export type ConfirmPhase = "idle" | "checking" | "closed" | "cancelled" | "slow" | "paid" | "failed" | "review";
-export type ConfirmState<R = PaymentResult> = { phase: ConfirmPhase; result?: R | undefined };
+export type ConfirmState<R = PaymentResult> = { phase: ConfirmPhase; result?: R | undefined; refundCheckStopped?: boolean };
 export type ConfirmSignal = "closed" | "status" | "completed" | "failed";
 
 /** Gradual backoff: 1s, 1.15s, 1.3s … capped at 4s for the first 3 minutes after tracking starts (when almost every
@@ -51,6 +51,8 @@ export function createConfirmationPoller<R extends { status?: string | null | un
   onChange: (state: ConfirmState<R>) => void;
   phaseFor?: ((result: R) => ConfirmPhase | null) | undefined;
   confirmed?: ((result: R) => boolean) | undefined;
+  continueAfterPaid?: ((result: R) => boolean) | undefined;
+  mergePaid?: ((previous: R | undefined, next: R) => R) | undefined;
   schedule?: typeof CONFIRM_SCHEDULE;
   now?: () => number;
 }) {
@@ -59,7 +61,7 @@ export function createConfirmationPoller<R extends { status?: string | null | un
   let state: ConfirmState<R> = { phase: "idle" }, orderId = "", attempt = 0, started = 0, closed = false;
   // sawPayment: the checkout window reported progress or a hand-back at least once for this order.
   // quietDone: this order was closed with no sign of payment and its short window has run out.
-  let sawPayment = false, closedAt = 0, quietDone = false;
+  let sawPayment = false, closedAt = 0, quietDone = false, awaitingRefund = false;
   let timer: Timer | undefined, inflight = false, again = false, generation = 0, stopped = false;
   const set = (next: ConfirmState<R>) => { state = next; opts.onChange(next); };
   const clear = () => { if (timer) clearTimeout(timer); timer = undefined; };
@@ -68,7 +70,7 @@ export function createConfirmationPoller<R extends { status?: string | null | un
   const waiting = (): ConfirmPhase => (closed ? (sawPayment ? "closed" : "cancelled") : "checking");
   const cancelled = () => closed && !sawPayment;
   async function check(): Promise<void> {
-    if (stopped || !orderId || isEndPhase(state.phase)) return;
+    if (stopped || !orderId || (isEndPhase(state.phase) && !awaitingRefund)) return;
     if (inflight) { again = true; return; }
     clear(); inflight = true; again = false;
     const gen = generation;
@@ -76,7 +78,18 @@ export function createConfirmationPoller<R extends { status?: string | null | un
     try { result = await opts.read(orderId); } catch { result = null; /* A failed check is not a failed payment. */ }
     inflight = false;
     if (stopped || gen !== generation) return;
+    if (awaitingRefund && result) result = opts.mergePaid?.(state.result, result) ?? result;
     const end = result ? phaseFor(result) : null;
+    if ((end === "paid" && result) || (awaitingRefund && !result)) {
+      const next = result ?? state.result;
+      awaitingRefund = !!next && !!opts.continueAfterPaid?.(next);
+      if (awaitingRefund) {
+        const done = now() - started >= schedule.giveUpMs;
+        set({ phase: "paid", result: next, ...(done ? { refundCheckStopped: true } : {}) });
+        if (!done) timer = setTimeout(() => void check(), confirmDelay(attempt++, now() - started, schedule));
+        return;
+      }
+    }
     if (end && result) { clear(); set({ phase: end, result }); return; }
     // A stored payment is a sign of payment: after a quiet close, take the full path instead of stopping silently.
     if (result && opts.confirmed?.(result)) sawPayment = true;
@@ -99,12 +112,13 @@ export function createConfirmationPoller<R extends { status?: string | null | un
     track(id: string) {
       if (!id || (id === orderId && (state.phase !== "idle" || quietDone))) return;
       generation++; clear(); orderId = id; attempt = 0; started = now(); closed = false; inflight = false;
-      sawPayment = false; closedAt = 0; quietDone = false;
+      sawPayment = false; closedAt = 0; quietDone = false; awaitingRefund = false;
       set({ phase: "checking" }); void check();
     },
     /** Checkout window hints: check sooner, adjust the waiting note, never undo an end state. */
     signal(kind: ConfirmSignal) {
-      if (!orderId || isEndPhase(state.phase)) return;
+      if (!orderId || (isEndPhase(state.phase) && !awaitingRefund)) return;
+      if (awaitingRefund) { void check(); return; }
       const payment = kind === "completed" || kind === "status";
       if (state.phase === "idle") {
         // Only a sign of payment after the quiet window ran out resumes checking, on the full path.
@@ -126,7 +140,8 @@ export function createConfirmationPoller<R extends { status?: string | null | un
     },
     /** Resume after the calm "still confirming" note or when the tab becomes visible again. */
     checkAgain() {
-      if (!orderId || isEndPhase(state.phase) || state.phase === "idle") return;
+      if (!orderId || (isEndPhase(state.phase) && !awaitingRefund) || state.phase === "idle") return;
+      if (awaitingRefund) { started = now(); attempt = 0; void check(); return; }
       attempt = 0;
       if (state.phase === "slow") { started = now(); set({ phase: waiting(), result: state.result }); }
       void check();
@@ -144,7 +159,7 @@ export function totalsBefore(line: ReceiptLine) {
 /** Only succeeded means refunded; a durable claim alone does not prove provider acceptance. */
 export function refundMessage(status: string | null | undefined, full = true) {
   if (status === "succeeded") return full ? "You've been refunded in full." : "Your refund has been completed.";
-  if (status === "pending") return "Your refund is pending with the payment provider.";
+  if (["pending", "submitted", "SENT_FOR_REFUND"].includes(status ?? "")) return "Your refund is pending with the payment provider.";
   if (status === "requesting") return "Your refund request is being checked. Please don't pay again.";
   if (status === "failed" || status === "needs_review") return "Your refund needs review. Contact hello@tugg.lol; please don't pay again.";
   return "Your refund has not been confirmed. Please don't pay again.";

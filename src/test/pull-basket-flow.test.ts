@@ -21,13 +21,13 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: state.rpc,
     from(table: string) {
-      let cols = "";
+      let cols = "", patch: any;
       const q: any = {
-        select: (c: string) => { cols = c || cols; return q; }, eq: () => q, is: () => q,
+        select: (c: string) => { cols = c || cols; return q; }, eq: () => q, is: () => q, gt: () => q,
         insert(v: any) { state.writes.push({ table, value: v }); return q; },
-        update(v: any) { state.writes.push({ table, value: v }); return q; },
+        update(v: any) { patch=v; state.writes.push({ table, value: v }); return q; },
         async single() { return { error: null, data: cols.startsWith("status,basket_refund_cents") ? (state.fresh.status ? state.fresh : state.order) : state.order }; },
-        async maybeSingle() { const c = state.refundClaim; state.refundClaim = false; return { error: null, data: c ? { id: state.order.id } : null }; },
+        async maybeSingle() { const c = patch?.refund_status === "requesting" ? state.refundClaim : true; if(patch?.refund_status === "requesting") state.refundClaim = false; if(patch) Object.assign(state.order,patch); return { error: null, data: c ? { id: state.order.id } : null }; },
         then(r: any) { r({ error: null, data: null }); },
       };
       return q;
@@ -50,6 +50,7 @@ beforeEach(() => {
   state.verify.mockReset(); state.validate.mockReset();
   state.checkout.mockReset().mockResolvedValue({ sessionId: "cs-fixture", url: "https://test.checkout.dodopayments.com/cs" });
   state.rpc.mockReset().mockImplementation(async (name: string, args: any) => {
+    if (name === "claim_dodo_immediate_order") Object.assign(state.order,{processing_key:args.p_key,processing_until:new Date(Date.now()+120000).toISOString()});
     if (name === "take_checkout_slot" || name === "claim_dodo_immediate_order") return { data: true, error: null };
     if (name === "create_dodo_basket") return { data: args.p_lines.reduce((s: number, l: any) => s + l.quantity, 0), error: null };
     return { data: { duplicate: false }, error: null };

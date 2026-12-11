@@ -37,7 +37,7 @@ export async function getAdminData(request: Request) {
       supabaseAdmin.rpc("tugg_creation_revenue"),
       supabaseAdmin.rpc("tugg_dodo_summary"),
       supabaseAdmin.rpc("tugg_payglocal_summary"),
-      supabaseAdmin.from("payglocal_orders").select("id,environment,kind,quantity,expected_cents,status,provider_status,refund_status,reconcile_count,reconciled_at,reconcile_result,created_at").order("created_at",{ascending:false}).limit(200),
+      supabaseAdmin.from("payglocal_orders").select("id,environment,kind,quantity,expected_cents,status,provider_status,review_reason,review_allowed,paid_at,refund_status,reconcile_count,reconciled_at,reconcile_result,created_at").order("created_at",{ascending:false}).limit(200),
       supabaseAdmin.rpc("tugg_payglocal_funnel"),
       supabaseAdmin
         .from("pull_wallets")
@@ -45,7 +45,7 @@ export async function getAdminData(request: Request) {
         .eq("flagged", true)
         .order("created_at", { ascending: false })
         .limit(200),
-      supabaseAdmin.from("dodo_orders").select("id,environment,kind,quantity,expected_cents,status,provider_status,refund_status,reconcile_count,reconciled_at,reconcile_result,created_at").is("wallet_id",null).order("created_at",{ascending:false}).limit(200),
+      supabaseAdmin.from("dodo_orders").select("id,environment,kind,quantity,expected_cents,status,provider_status,review_reason,review_allowed,paid_at,refund_status,reconcile_count,reconciled_at,reconcile_result,created_at").is("wallet_id",null).order("created_at",{ascending:false}).limit(200),
       supabaseAdmin.rpc("tugg_dodo_funnel"),
     ]);
   if (
@@ -61,11 +61,11 @@ export async function getAdminData(request: Request) {
   return Response.json(
     {
       provider: config().paymentProvider,
-      dodoOrders: dodoOrders.data,
+      dodoOrders: dodoOrders.data?.map(o => ({ ...o, order_reference: o.id })),
       summary: summary.data,
       dodo: dodo.data,
       payglocal: payglocal.data,
-      payglocalOrders: payglocalOrders.data,
+      payglocalOrders: payglocalOrders.data?.map(o => ({ ...o, order_reference: o.id })),
       funnel: config().paymentProvider === "dodo" ? dodoFunnel.data : funnel.data,
       flaggedWallets: flaggedWallets.data,
       creationRevenue,

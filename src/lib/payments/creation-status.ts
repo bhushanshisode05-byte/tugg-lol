@@ -1,9 +1,10 @@
+import { refundPending } from "./refund-state";
 // What a buyer of a new matchup ($9 / $29) sees after checkout, decided only from the stored order and matchup.
 // Browser-safe: the server builds the result with creationResult, the page reads it with the shared poller.
 import type { ConfirmPhase } from "./confirmation";
 
 /** waiting: payment or moderation still pending; live/rejected/refunded/failed are final. */
-export type CreationOutcome = "waiting" | "live" | "rejected" | "refunded" | "failed";
+export type CreationOutcome = "waiting" | "live" | "rejected" | "refunded" | "failed" | "review";
 export type CreationResult = {
   status: CreationOutcome;
   /** The stored order is paid (the outcome may still be pending moderation). */
@@ -21,6 +22,8 @@ type StoredCreation = {
   status: string;
   refund_status: string | null;
   review_reason: string | null;
+  review_allowed?: boolean | null;
+  provider_status?: string | null;
   reconcile_result?: string | null;
   moderation_failures?: number | null | undefined;
   matchups: { slug: string; status: string; title: string } | null;
@@ -30,8 +33,10 @@ export function creationResult(o: StoredCreation | null | undefined): CreationRe
   if (!o || !o.matchups) return null;
   const m = o.matchups, refunded = o.refund_status === "succeeded";
   const status: CreationOutcome =
-    o.status === "failed" || o.status === "expired" ? "failed"
-    : (m.status === "active" || m.status === "retired") && o.reconcile_result !== "creation_setup_pending" ? "live"
+    ["late_payment", "creation_sides_incomplete"].includes(o.review_reason ?? "") ? (refunded ? "refunded" : "review")
+    : o.status === "needs_review" ? (refunded ? "refunded" : "review")
+    : o.status === "failed" || o.status === "expired" ? "failed"
+    : o.status === "paid" && (o.review_allowed === undefined || o.review_allowed === true) && (m.status === "active" || m.status === "retired") && o.reconcile_result !== "creation_setup_pending" ? "live"
     : m.status === "rejected" ? "rejected"
     : refunded ? "refunded"
     : "waiting";
@@ -40,7 +45,7 @@ export function creationResult(o: StoredCreation | null | undefined): CreationRe
 
 /** Final outcomes end checking ("paid" here means "the outcome is known"); everything else keeps checking. */
 export const creationPhase = (r: CreationResult): ConfirmPhase | null =>
-  r.status === "failed" ? "failed" : r.status === "waiting" || (r.status === "rejected" && ["pending", "requesting"].includes(r.refundStatus ?? "")) ? null : "paid";
+  r.status === "review" ? "review" : r.status === "failed" ? "failed" : r.status === "waiting" || (r.status === "rejected" && refundPending(r.refundStatus)) ? null : "paid";
 export const creationConfirmed = (r: CreationResult) => r.paid;
 
 export const CREATION_MESSAGES = {
@@ -56,6 +61,7 @@ export const CREATION_MESSAGES = {
 
 /** The waiting note for a phase that is still checking. */
 export function creationWaitingText(phase: ConfirmPhase, r: CreationResult | undefined) {
+  if (r?.status === "review") return "Your payment needs owner review. Please contact hello@tugg.lol and don’t pay again.";
   if (r?.paid) return r.delayed ? CREATION_MESSAGES.delayed : CREATION_MESSAGES.moderating;
   if (phase === "slow") return CREATION_MESSAGES.slow;
   if (phase === "closed") return CREATION_MESSAGES.closed;

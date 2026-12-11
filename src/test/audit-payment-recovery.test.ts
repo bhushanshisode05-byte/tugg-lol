@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   rounds: new Set<string>(),
   applyError: null as string | null,
   refund: vi.fn(),
+  refundStatus: "pending",
   moderation: vi.fn(),
 }));
 vi.mock("@/lib/server-utils.server", () => ({ moderate: state.moderation }));
@@ -56,6 +57,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           filters.push((row) => row[key] === value);
           return q;
         },
+        gt: (key: string, value: string) => { filters.push(row => Date.parse(String(row[key])) > Date.parse(value)); return q; },
         is: (key: string, value: unknown) => {
           filters.push((row) => (row[key] ?? null) === value);
           return q;
@@ -77,7 +79,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     async rpc(name: string, args: Row) {
       const order = state.tables["dodo_orders"]?.find((row) => row["id"] === args["p_order"]);
       if (name === "claim_dodo_immediate_order" && order) {
-        Object.assign(order, { payment_id: args["p_payment"], processing_key: args["p_key"] });
+        Object.assign(order, { payment_id: args["p_payment"], processing_key: args["p_key"], processing_until: new Date(Date.now()+120000).toISOString() });
         return { data: true, error: null };
       }
       if (name === "apply_dodo_bundle") {
@@ -130,6 +132,7 @@ function provider(): PaymentProvider {
     checkout: vi.fn(),
     payment: vi.fn(async () => payment()),
     refund: state.refund,
+    refundStatus: vi.fn(async id => ({ refund_id: id, payment_id: "payment", status: state.refundStatus, amount: Number(order()["expected_cents"]), currency: "USD" })),
   };
 }
 const deliver = () =>
@@ -171,6 +174,7 @@ beforeEach(() => {
   state.rounds.clear();
   state.roundFailures = 0;
   state.applyError = null;
+  state.refundStatus = "pending";
   state.refund.mockReset().mockResolvedValue({ refundId: "refund", status: "pending" });
   state.moderation.mockReset().mockResolvedValue({ outcome: "allowed", reason: "ok" });
 });
@@ -180,6 +184,7 @@ describe("inactive paid single-side pull recovery", () => {
     "durably holds the charge and handles refund %s once across replay",
     async (status) => {
       state.applyError = "Matchup not active";
+      state.refundStatus = status;
       state.refund.mockResolvedValue({ refundId: "refund", status });
       await deliver();
       await deliver();

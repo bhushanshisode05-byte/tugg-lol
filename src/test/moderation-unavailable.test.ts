@@ -50,6 +50,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
       select: () => q, order: () => q,
       eq: (k: string, v: any) => { filters.push((r) => r[k] === v); return q; },
       neq: (k: string, v: any) => { filters.push((r) => r[k] !== v); return q; },
+      gt: (k: string, v: any) => { filters.push((r) => Date.parse(String(r[k])) > Date.parse(v)); return q; },
       is: (k: string, v: any) => { filters.push((r) => (r[k] ?? null) === v); return q; },
       in: (k: string, v: any[]) => { filters.push((r) => v.includes(r[k])); return q; },
       update: (v: Row) => { patch = v; return q; },
@@ -63,7 +64,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
   const order = (id: string): Row => state.tables["dodo_orders"]!.find((o) => o["id"] === id)!;
   async function rpc(name: string, args: any) {
     if (name === "claim_tugg_notice") { if (state.claims.has(args.p_key)) return { data: "duplicate", error: null }; state.claims.add(args.p_key); return { data: "accepted", error: null }; }
-    if (name === "claim_dodo_immediate_order") { Object.assign(order(args.p_order), { payment_id: args.p_payment }); return { data: true, error: null }; }
+    if (name === "claim_dodo_immediate_order") { Object.assign(order(args.p_order), { payment_id: args.p_payment, processing_key: args.p_key, processing_until: new Date(Date.now()+120000).toISOString() }); return { data: true, error: null }; }
     if (name === "apply_dodo_bundle") { Object.assign(order(args.p_order), { status: "paid", paid_at: "2026-11-16T20:00:00Z" }); return { data: {}, error: null }; }
     if (name === "apply_dodo_basket") {
       const o = order(args.p_order); let refund = 0;

@@ -50,6 +50,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
       select: () => q, order: () => q,
       eq: (k: string, v: any) => { filters.push((r) => r[k] === v); return q; },
       neq: (k: string, v: any) => { filters.push((r) => r[k] !== v); return q; },
+      gt: (k: string, v: any) => { filters.push((r) => Date.parse(String(r[k])) > Date.parse(v)); return q; },
       is: (k: string, v: any) => { filters.push((r) => (r[k] ?? null) === v); return q; },
       in: (k: string, v: any[]) => { filters.push((r) => v.includes(r[k])); return q; },
       update: (v: Row) => { patch = v; return q; },
@@ -63,7 +64,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
   const order = (id: string): Row => state.tables["dodo_orders"]!.find((o) => o["id"] === id)!;
   async function rpc(name: string, args: any) {
     if (name === "claim_tugg_notice") { if (state.claims.has(args.p_key)) return { data: "duplicate", error: null }; state.claims.add(args.p_key); return { data: "accepted", error: null }; }
-    if (name === "claim_dodo_immediate_order") { Object.assign(order(args.p_order), { payment_id: args.p_payment }); return { data: true, error: null }; }
+    if (name === "claim_dodo_immediate_order") { Object.assign(order(args.p_order), { payment_id: args.p_payment, processing_key: args.p_key, processing_until: new Date(Date.now()+120000).toISOString() }); return { data: true, error: null }; }
     if (name === "apply_dodo_bundle") { Object.assign(order(args.p_order), { status: "paid", paid_at: "2026-11-16T20:00:00Z" }); return { data: {}, error: null }; }
     if (name === "apply_dodo_basket") {
       const o = order(args.p_order); let refund = 0;
@@ -158,8 +159,8 @@ describe("Dodo purchase receipts", () => {
     expect(detail("Purchase")).toBe("10 pulls");
     expect(detail("Matchup")).toBe("Pizza vs Burgers");
     expect(detail("Amount")).toBe("$15.00 USD");
-    expect(detail("Refunded")).toBe("$5.00 USD for 5 pulls, because a matchup stopped taking pulls before your payment was applied");
-    expect(detail("Refund status")).toBe("Refund requested, not yet confirmed");
+    expect(detail("Awaiting refund")).toBe("$5.00 USD for 5 pulls, because a matchup stopped taking pulls before your payment was applied");
+    expect(detail("Refund status")).toBe("Refund pending with the payment provider");
     expect(receipt()?.[2].templateData.paragraphs).toContain(refundTimingText("dodo"));
   });
 
@@ -253,9 +254,9 @@ describe("guard: the receipt reads the table the active provider writes to", () 
     ];
     await processDodoEvent({ type: "payment.succeeded", data: { payment_id: "pay_0NabcDEF123" } }, provider(pay({ total_amount: 1500, product_cart: [{ product_id: "pdt_1", quantity: 15 }], metadata: { tugg_order_id: ORDER, tugg_environment: "sandbox", tugg_kind: "basket" } })));
     expect(state.refund).toHaveBeenCalledTimes(1);
-    expect(state.sends.map((s) => s[0])).toEqual(["purchase-receipt"]);
+    expect(state.sends.map((s) => s[0])).toEqual(["purchase-receipt", "matchup-rejection"]);
     expect(detail("Matchup")).toBe("Pizza vs Burgers");
-    expect(detail("Refunded")).toBe("$5.00 USD for 5 pulls, because a matchup stopped taking pulls before your payment was applied");
+    expect(detail("Awaiting refund")).toBe("$5.00 USD for 5 pulls, because a matchup stopped taking pulls before your payment was applied");
   });
 });
 

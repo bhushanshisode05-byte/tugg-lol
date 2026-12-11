@@ -79,7 +79,7 @@ export function PaymentConfirmation({ state, paidText, onCheckAgain, extras, onD
   if (phase === "idle") return null;
   if (phase === "paid" && result?.status === "refunded") return <p role="status" className="mt-3 font-semibold">{refundMessage("succeeded")} No pulls were applied.</p>;
   if (phase === "review" && result?.refundStatus) return <p role="status" className="mt-3 font-semibold">{refundMessage(result.refundStatus)} No pulls were applied.</p>;
-  if (phase === "paid") return result?.receipt && result.receipt.lines.length ? <PaymentReceipt receipt={result.receipt} extras={extras} /> : <p role="status" className="mt-3 font-semibold">{paidText}</p>;
+  if (phase === "paid") return <>{result?.receipt && result.receipt.lines.length ? <PaymentReceipt receipt={result.receipt} extras={extras} /> : <p role="status" className="mt-3 font-semibold">{paidText}</p>}{state.refundCheckStopped && <Button variant="outline" size="sm" className="mt-2" onClick={onCheckAgain}>Check refund again</Button>}</>;
   if (isWaitingPhase(phase) && dismissed) return null;
   if (isWaitingPhase(phase) && result?.refundStatus) return <div role="status" className="mt-3 font-semibold">{refundMessage(result.refundStatus)} No pulls were applied.{phase === "slow" && <Button variant="outline" size="sm" className="mt-2" onClick={onCheckAgain}>Check again</Button>}</div>;
   const dismiss = onDismiss && isWaitingPhase(phase) ? <DismissButton onDismiss={onDismiss} /> : null;

@@ -1,3 +1,4 @@
+import { refundFinal } from "@/lib/payments/refund-state";
 import { useEffect, useRef, useState } from "react";
 import { createConfirmationPoller, type ConfirmPhase, type ConfirmSignal, type ConfirmState, type PaymentResult } from "@/lib/payments/confirmation";
 
@@ -6,6 +7,8 @@ type Options<R> = {
   onPaid?: (result: R) => void;
   phaseFor?: (result: R) => ConfirmPhase | null;
   confirmed?: (result: R) => boolean;
+  continueAfterPaid?: (result: R) => boolean;
+  mergePaid?: (previous: R | undefined, next: R) => R;
   /** An order to track from the first render (a return from checkout), so the page never flashes its idle state. */
   initialOrderId?: string | undefined;
 };
@@ -19,8 +22,10 @@ export function useOrderConfirmation<R extends { status?: string | null | undefi
   useEffect(() => {
     const p = createConfirmationPoller<R>({
       read: (id) => readRef.current(id),
-      phaseFor: optsRef.current.phaseFor ? (r) => optsRef.current.phaseFor!(r) : undefined,
+      phaseFor: optsRef.current.phaseFor ? (r) => optsRef.current.phaseFor?.(r) ?? null : undefined,
       confirmed: (r) => optsRef.current.confirmed?.(r) ?? false,
+      continueAfterPaid: (r) => optsRef.current.continueAfterPaid?.(r) ?? false,
+      mergePaid: (previous, next) => optsRef.current.mergePaid?.(previous, next) ?? next,
       onChange: (next) => {
         setState(next);
         if (next.phase === "paid" && next.result && notified.current !== orderRef.current) { notified.current = orderRef.current; optsRef.current.onPaid?.(next.result); }
@@ -43,5 +48,13 @@ export function useOrderConfirmation<R extends { status?: string | null | undefi
 
 /** Tracks one pull order until a real end state; calls onPaid once per order when it is confirmed. */
 export function usePaymentConfirmation(read: (orderId: string) => Promise<PaymentResult | null | undefined>, onPaid: (result: PaymentResult) => void) {
-  return useOrderConfirmation<PaymentResult>(read, { onPaid });
+  return useOrderConfirmation<PaymentResult>(read, { onPaid,
+    continueAfterPaid: r => r.status === "paid" && r.refundedPulls > 0 && !refundFinal(r.refundStatus),
+    mergePaid: (previous, next) => ({ ...next,
+      status: previous?.status === "paid" ? "paid" : next.status,
+      quantity: previous?.quantity ?? next.quantity,
+      refundedPulls: Math.max(previous?.refundedPulls ?? 0, next.refundedPulls),
+      receipt: next.receipt ?? (previous?.receipt ? { ...previous.receipt, refundStatus: next.refundStatus ?? previous.receipt.refundStatus ?? null } : previous?.receipt),
+    }),
+  });
 }

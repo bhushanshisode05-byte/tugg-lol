@@ -147,9 +147,28 @@ function dateDetail(value: string | null | undefined): Detail[] {
   return formatted ? [{ label: 'Date', value: formatted }] : []
 }
 function refundState(status: string | null) {
-  const completed = ['succeeded', 'refunded'].includes(status || '')
-  const submitted = ['submitted', 'pending', 'SENT_FOR_REFUND'].includes(status || '')
-  return { key: completed ? 'completed' : submitted ? 'submitted' : 'review', label: completed ? 'Refund confirmed' : submitted ? 'Refund requested, not yet confirmed' : 'Refund outcome is being reviewed' }
+  const labels: Record<string, string> = { succeeded: 'Refund confirmed', pending: 'Refund pending with the payment provider', submitted: 'Refund requested, not yet confirmed', SENT_FOR_REFUND: 'Refund requested, not yet confirmed', requesting: 'Refund request is being checked', failed: 'Refund failed; owner review needed' }
+  return { key: status && status in labels ? status : 'review', label: labels[status || ''] || 'Refund outcome is being reviewed' }
+}
+
+/** Independent event/claim: receipt delivery cannot suppress a later refund update or its own bounded retries. */
+export async function sendRefundNotice(orderId: string, environment: string, provider: ReceiptProvider) {
+  try {
+    const order = await loadReceiptOrder(await db(), provider, orderId, environment)
+    if (!order?.buyer_email || !order.refund_status) return { sent: false, reason: 'not_due' }
+    const basket = order.kind === 'basket' && order.basket_refund_cents > 0
+    const inactive = Boolean(order.side_id) && order.review_reason === 'matchup_inactive'
+    if (!basket && !inactive) return { sent: false, reason: 'not_due' }
+    const state = refundState(order.refund_status)
+    return await deliverNotice('matchup-rejection', order.buyer_email, `${provider}:${orderId}:pull-refund:${state.key}`, {
+      heading: 'Your Tugg refund update', details: [
+        { label: state.key === 'succeeded' ? 'Refund amount' : 'Requested refund amount', value: usd(basket ? order.basket_refund_cents : order.expected_cents) },
+        { label: 'Refund status', value: state.label },
+        { label: 'Payment reference', value: order.reference },
+        { label: 'Mode', value: environment === 'live' ? 'Live' : 'Sandbox / test' },
+      ], paragraphs: ['A matchup stopped taking pulls before this part of your payment could be applied.', refundTimingText(provider)], links: [HOME_LINK],
+    })
+  } catch { return { sent: false, reason: 'notice_data_unavailable' } }
 }
 
 /** Buyer receipt (and rejection/refund notice) from the stored order in the table `provider` writes to. Observer only. */
@@ -157,7 +176,8 @@ export async function sendPurchaseNotices(orderId: string, environment: string, 
   try {
     const client = await db()
     const order = await loadReceiptOrder(client, provider, orderId, environment)
-    if (!order || order.status !== 'paid') return
+    if (!order) return
+    if (order.status !== 'paid') { await sendRefundNotice(orderId, environment, provider); return }
     const mode = order.environment === 'live' ? 'Live' : 'Sandbox / test'
     const refundTiming = refundTimingText(provider)
     const isPull = order.kind === 'basket' || Boolean(order.side_id)
@@ -179,7 +199,7 @@ export async function sendPurchaseNotices(orderId: string, environment: string, 
       ]),
       { label: 'Amount', value: usd(order.expected_cents) },
       ...(pull && refunded ? [
-        { label: 'Refunded', value: `${usd(order.basket_refund_cents)} for ${plural(pull.refundedPulls)}, because a matchup stopped taking pulls before your payment was applied` },
+        { label: order.refund_status === 'succeeded' ? 'Refunded' : 'Awaiting refund', value: `${usd(order.basket_refund_cents)} for ${plural(pull.refundedPulls)}, because a matchup stopped taking pulls before your payment was applied` },
         { label: 'Refund status', value: refunded.label },
       ] : []),
       ...dateDetail(order.paid_at || order.created_at),
@@ -189,6 +209,7 @@ export async function sendPurchaseNotices(orderId: string, environment: string, 
     // A new matchup's page is public only once approved; pending or rejected ones link home instead.
     const links = pull?.links ?? (matchup && PUBLIC_MATCHUP.includes(matchup.status) ? [{ href: matchupHref(matchup.slug), label: 'View your matchup on Tugg' }] : [HOME_LINK])
     await deliverNotice('purchase-receipt', order.buyer_email, orderId, { heading: 'Your Tugg purchase receipt', details, links, paragraphs: ['This is a one-time purchase of digital entertainment. No prizes or payouts.', ...(refunded ? [refundTiming] : []), ENGAGEMENT_DISCLOSURE] })
+    if (isPull && order.refund_status) await sendRefundNotice(orderId, environment, provider)
     if (!isPull && order.review_allowed === false) {
       const state = refundState(order.refund_status)
       await deliverNotice('matchup-rejection', order.buyer_email, `${orderId}:${state.key}`, {

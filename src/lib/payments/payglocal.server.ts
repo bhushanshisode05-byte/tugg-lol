@@ -35,7 +35,7 @@ export function createPayglocalProvider(fetchImpl: typeof fetch = fetch, timeout
   const s = payglocalSettings();
   async function request(path: string, method: "GET" | "POST", data?: unknown) {
     const body = data === undefined ? "" : JSON.stringify(data);
-    const response = await fetchImpl(`${s.base}${path}`, { method, headers: { "Content-Type": "application/json", "x-gl-merchantid": s.merchantId, "x-gl-kid": s.keyId, "x-gl-token-external": signPayglocalRequest(body, s) }, ...(method === "POST" ? { body } : {}), signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
+    const response = await fetchImpl(`${s.base}${path}`, { method, headers: { "Content-Type": "application/json", "x-gl-merchantid": s.merchantId, "x-gl-kid": s.keyId, "x-gl-token-external": signPayglocalRequest(body, s) }, ...(method === "POST" ? { body } : {}), signal: AbortSignal.timeout(timeoutMs), redirect: "manual" });
     if (!response.ok) throw new Error("PayGlocal could not confirm the payment request. Please try again later.");
     const json = await response.json() as Record<string, unknown>;
     return json;
@@ -75,7 +75,8 @@ export function createPayglocalProvider(fetchImpl: typeof fetch = fetch, timeout
       const raw = await request(`/gl/v1/payments/${encodeURIComponent(gid)}/refund`, "POST", { refundType: "F", merchantUniqueId: `R${orderId.replaceAll("-", "")}` });
       const status = String(raw["status"] ?? "");
       if (status !== "SENT_FOR_REFUND") throw new Error("Refund outcome requires review");
-      return { refundId: String(raw["gid"] ?? ""), status: "submitted" };
+      const refundId = z.string().min(1).max(200).parse(raw["gid"]);
+      return { refundId, status: "submitted" };
     },
   };
 }
