@@ -118,6 +118,21 @@ function Home() {
           Every dollar drags the rope toward your team. {cadence} Winners get a badge, and every
           dollar stays on the all-time score. Nobody gets paid. That's the fun.
         </p>
+        <div className="mt-6 flex flex-col gap-3 rounded-2xl border-2 border-foreground bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-xl">
+            <p className="font-display text-xl font-extrabold">Your rivalry isn't here yet?</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Create the two sides you care about, give your battle a name, and invite your community to pull together.
+              New matchups start at $9. No prizes or payouts.
+            </p>
+          </div>
+          <Link
+            to="/create"
+            className="inline-flex shrink-0 items-center justify-center rounded-full border-2 border-foreground bg-primary px-6 py-3 font-bold text-primary-foreground shadow-pop transition-transform hover:-translate-y-0.5"
+          >
+            Create your rivalry
+          </Link>
+        </div>
 
         {featured && (
           <Link
