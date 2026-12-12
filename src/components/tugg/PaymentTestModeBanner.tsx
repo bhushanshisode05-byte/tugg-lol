@@ -5,16 +5,25 @@ import { getPaymentStatus } from "@/lib/payments.functions";
 export function PaymentTestModeBanner() {
   const getStatus = useServerFn(getPaymentStatus);
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getPaymentStatus>> | null>(null);
+  const [checking, setChecking] = useState(true);
   useEffect(() => {
     getStatus()
       .then(setStatus)
-      .catch(() => setStatus(null));
+      .catch(() => setStatus(null))
+      .finally(() => setChecking(false));
   }, [getStatus]);
+  if (checking) {
+    return (
+      <div className="w-full border-b border-border px-4 py-2 text-center text-sm text-muted-foreground">
+        Checking payment availability…
+      </div>
+    );
+  }
   if (status === null) return null;
   if (!status.ready) {
     return (
-      <div className="w-full border-b border-destructive bg-destructive/20 px-4 py-2 text-center text-sm">
-        {status.message || "Checkout is not configured yet. No new payments can be taken."}
+      <div className="w-full border-b border-border px-4 py-2 text-center text-sm text-muted-foreground">
+        Tugg is getting ready. Payments are temporarily unavailable. Please check back soon.
       </div>
     );
   }
