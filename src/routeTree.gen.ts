@@ -62,6 +62,7 @@ import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/l
 import { Route as ApiPublicOgMSlugRouteImport } from './routes/api/public/og/m.$slug'
 import { Route as ApiPublicOgPIdRouteImport } from './routes/api/public/og/p.$id'
 import { Route as ApiPublicOgRIdRouteImport } from './routes/api/public/og/r.$id'
+import { Route as ApiPublicOgHomeRouteImport } from './routes/api/public/og/home'
 import { Route as ApiPublicPaymentsDodoWebhookRouteImport } from './routes/api/public/payments/dodo/webhook'
 import { Route as ApiPublicPaymentsPayglocalCallbackRouteImport } from './routes/api/public/payments/payglocal/callback'
 
@@ -336,6 +337,11 @@ const ApiPublicOgRIdRoute = ApiPublicOgRIdRouteImport.update({
   path: '/api/public/og/r/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOgHomeRoute = ApiPublicOgHomeRouteImport.update({
+  id: '/api/public/og/home',
+  path: '/api/public/og/home',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPaymentsDodoWebhookRoute =
   ApiPublicPaymentsDodoWebhookRouteImport.update({
     id: '/api/public/payments/dodo/webhook',
@@ -402,6 +408,7 @@ export interface FileRoutesByFullPath {
   '/api/public/og/m/$slug': typeof ApiPublicOgMSlugRoute
   '/api/public/og/p/$id': typeof ApiPublicOgPIdRoute
   '/api/public/og/r/$id': typeof ApiPublicOgRIdRoute
+  '/api/public/og/home': typeof ApiPublicOgHomeRoute
   '/api/public/payments/dodo/webhook': typeof ApiPublicPaymentsDodoWebhookRoute
   '/api/public/payments/payglocal/callback': typeof ApiPublicPaymentsPayglocalCallbackRoute
 }
@@ -458,6 +465,7 @@ export interface FileRoutesByTo {
   '/api/public/og/m/$slug': typeof ApiPublicOgMSlugRoute
   '/api/public/og/p/$id': typeof ApiPublicOgPIdRoute
   '/api/public/og/r/$id': typeof ApiPublicOgRIdRoute
+  '/api/public/og/home': typeof ApiPublicOgHomeRoute
   '/api/public/payments/dodo/webhook': typeof ApiPublicPaymentsDodoWebhookRoute
   '/api/public/payments/payglocal/callback': typeof ApiPublicPaymentsPayglocalCallbackRoute
 }
@@ -516,6 +524,7 @@ export interface FileRoutesById {
   '/api/public/og/m/$slug': typeof ApiPublicOgMSlugRoute
   '/api/public/og/p/$id': typeof ApiPublicOgPIdRoute
   '/api/public/og/r/$id': typeof ApiPublicOgRIdRoute
+  '/api/public/og/home': typeof ApiPublicOgHomeRoute
   '/api/public/payments/dodo/webhook': typeof ApiPublicPaymentsDodoWebhookRoute
   '/api/public/payments/payglocal/callback': typeof ApiPublicPaymentsPayglocalCallbackRoute
 }
@@ -574,6 +583,7 @@ export interface FileRouteTypes {
     | '/api/public/og/m/$slug'
     | '/api/public/og/p/$id'
     | '/api/public/og/r/$id'
+    | '/api/public/og/home'
     | '/api/public/payments/dodo/webhook'
     | '/api/public/payments/payglocal/callback'
   fileRoutesByTo: FileRoutesByTo
@@ -630,6 +640,7 @@ export interface FileRouteTypes {
     | '/api/public/og/m/$slug'
     | '/api/public/og/p/$id'
     | '/api/public/og/r/$id'
+    | '/api/public/og/home'
     | '/api/public/payments/dodo/webhook'
     | '/api/public/payments/payglocal/callback'
   id:
@@ -687,6 +698,7 @@ export interface FileRouteTypes {
     | '/api/public/og/m/$slug'
     | '/api/public/og/p/$id'
     | '/api/public/og/r/$id'
+    | '/api/public/og/home'
     | '/api/public/payments/dodo/webhook'
     | '/api/public/payments/payglocal/callback'
   fileRoutesById: FileRoutesById
@@ -743,6 +755,7 @@ export interface RootRouteChildren {
   ApiPublicOgMSlugRoute: typeof ApiPublicOgMSlugRoute
   ApiPublicOgPIdRoute: typeof ApiPublicOgPIdRoute
   ApiPublicOgRIdRoute: typeof ApiPublicOgRIdRoute
+  ApiPublicOgHomeRoute: typeof ApiPublicOgHomeRoute
   ApiPublicPaymentsDodoWebhookRoute: typeof ApiPublicPaymentsDodoWebhookRoute
   ApiPublicPaymentsPayglocalCallbackRoute: typeof ApiPublicPaymentsPayglocalCallbackRoute
 }
@@ -1120,6 +1133,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgRIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/og/home': {
+      id: '/api/public/og/home'
+      path: '/api/public/og/home'
+      fullPath: '/api/public/og/home'
+      preLoaderRoute: typeof ApiPublicOgHomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/payments/dodo/webhook': {
       id: '/api/public/payments/dodo/webhook'
       path: '/api/public/payments/dodo/webhook'
@@ -1202,6 +1222,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicOgMSlugRoute: ApiPublicOgMSlugRoute,
   ApiPublicOgPIdRoute: ApiPublicOgPIdRoute,
   ApiPublicOgRIdRoute: ApiPublicOgRIdRoute,
+  ApiPublicOgHomeRoute: ApiPublicOgHomeRoute,
   ApiPublicPaymentsDodoWebhookRoute: ApiPublicPaymentsDodoWebhookRoute,
   ApiPublicPaymentsPayglocalCallbackRoute:
     ApiPublicPaymentsPayglocalCallbackRoute,
