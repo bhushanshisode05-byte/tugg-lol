@@ -46,7 +46,7 @@ export const Route = createFileRoute("/")({
     const previewCard = previewMatchup ? matchupCardInput(previewMatchup) : null;
     const image = previewMatchup && previewCard
       ? `${PUBLIC_SITE}${matchupImagePath(previewMatchup.slug, "link", cardVersion(previewCard))}`
-      : `${PUBLIC_SITE}/favicon.ico`;
+      : `${PUBLIC_SITE}/api/public/og/home`;
     const description =
       `Join the global rivalry game: pick a side and pull. Each pull is $1; checkout starts at $5. No prizes or payouts—just bragging rights. ${cadence}`;
     return {
