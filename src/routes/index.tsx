@@ -12,6 +12,7 @@ import { RoundStatus } from "@/components/tugg/RoundStatus";
 import { cadenceSummary, pullersText } from "@/lib/rounds";
 import { useLive } from "@/hooks/use-live";
 import { trendingRopes } from "@/lib/home-ropes";
+import { cardVersion, matchupCardInput, matchupImagePath, PUBLIC_SITE } from "@/lib/og/card";
 
 const homeQuery = queryOptions({ queryKey: ["home"], queryFn: () => getHome() });
 const recentQuery = queryOptions({ queryKey: ["recent-pulls"], queryFn: () => getRecentPulls() });
@@ -37,24 +38,36 @@ export const Route = createFileRoute("/")({
     return home;
   },
   head: ({ loaderData }) => {
-    const cadence = cadenceSummary((loaderData?.matchups ?? []).flatMap((m) => (m.round ? [m.round.round_length] : [])));
+    const matchups = loaderData?.matchups ?? [];
+    const cadence = cadenceSummary(matchups.flatMap((m) => (m.round ? [m.round.round_length] : [])));
+    // Reuse the same server-rendered 1200×630 share card used by matchup pages.
+    // This guarantees the homepage has a crawlable, absolute OG image without adding a new image service.
+    const previewMatchup = matchups.find((m) => matchupCardInput(m));
+    const previewCard = previewMatchup ? matchupCardInput(previewMatchup) : null;
+    const image = previewMatchup && previewCard
+      ? `${PUBLIC_SITE}${matchupImagePath(previewMatchup.slug, "link", cardVersion(previewCard))}`
+      : `${PUBLIC_SITE}/api/public/og/home`;
+    const description =
+      `Join the global rivalry game: pick a side and pull. Each pull is $1; checkout starts at $5. No prizes or payouts—just bragging rights. ${cadence}`;
     return {
-    meta: [
-      { title: "Tugg — Pay to pull. The world's rivalry rope." },
-      {
-        name: "description",
-        content:
-          `Pick a side in rivalries like Cursor vs Claude Code or Pizza vs Burgers and pull the rope with real dollars. ${cadence} Bragging rights only.`,
-      },
-      { property: "og:title", content: "Tugg — Pay to pull the rope for your side" },
-      {
-        property: "og:description",
-        content:
-          `A global pay-to-pull rivalry game. Every dollar moves the rope. ${cadence}`,
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
+      meta: [
+        { title: "Tugg — Pick a side. Pull for your team." },
+        { name: "description", content: description },
+        { property: "og:title", content: "Tugg — Pick a side. Pull for your team." },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: PUBLIC_SITE },
+        { property: "og:image", content: image },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:type", content: "image/png" },
+        { property: "og:image:alt", content: "Tugg — a global rivalry game. Pick a side and pull for your team." },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: "Tugg — Pick a side. Pull for your team." },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: image },
+      ],
+      links: [{ rel: "canonical", href: PUBLIC_SITE }],
     };
   },
   component: Home,

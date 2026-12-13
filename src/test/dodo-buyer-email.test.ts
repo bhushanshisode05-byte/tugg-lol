@@ -8,9 +8,16 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     rpc: state.rpc,
     from(table: string) {
       const q: any = {
-        select: () => q, eq: () => q, is: () => q, order: () => q, insert: (value: any) => { state.updates.push({ table, value }); return q; },
-        update(value: any) { if (state.failEmail && "buyer_email" in value) throw new Error("db down"); state.updates.push({ table, value }); return q; },
+        select: () => q, eq: () => q, is: () => q, gt: () => q, order: () => q,
+        insert: (value: any) => { state.updates.push({ table, value }); return q; },
+        update(value: any) {
+          if (state.failEmail && "buyer_email" in value) throw new Error("db down");
+          state.updates.push({ table, value });
+          if (table === "dodo_orders") Object.assign(state.order, value);
+          return q;
+        },
         async single() { return { error: null, data: state.order }; },
+        async maybeSingle() { return { error: null, data: { id: state.order.id } }; },
         then(resolve: any) { resolve({ error: null, data: null }); },
       };
       return q;
@@ -29,7 +36,12 @@ const order = () => ({ id, environment: "sandbox", kind: "pull_5", expected_cent
 const payment = (patch: Partial<VerifiedPayment> = {}): VerifiedPayment => ({ payment_id: "pay_1", status: "succeeded", currency: "USD", total_amount: 500, metadata: { tugg_order_id: id, tugg_environment: "sandbox" }, product_cart: [{ product_id: "pdt_5", quantity: 1 }], checkout_session_id: "cks_1", customer: { email: "  Buyer@Example.COM " }, ...patch });
 const provider = (p: VerifiedPayment): PaymentProvider => ({ environment: "sandbox", validateProduct: vi.fn(), checkout: vi.fn(), payment: vi.fn(async () => p), refund: vi.fn() });
 const emailWrites = () => state.updates.filter((u) => u.table === "dodo_orders" && "buyer_email" in u.value);
-beforeEach(() => { state.order = order(); state.updates = []; state.failEmail = false; state.rpc.mockReset().mockResolvedValue({ error: null, data: true }); });
+beforeEach(() => { state.order = order(); state.updates = []; state.failEmail = false; state.rpc.mockReset().mockImplementation(async (_name: string, args: any) => {
+  // Simulate the atomic claim RPC by recording the lease it grants to this test worker.
+  state.order.processing_key = args.p_key;
+  state.order.processing_until = new Date(Date.now() + 60_000).toISOString();
+  return { error: null, data: true };
+}); });
 
 describe("private Dodo buyer email", () => {
   it("reads the email from the verified payment's customer object, normalised", () => {
