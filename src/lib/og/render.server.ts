@@ -204,6 +204,30 @@ const fmtDay = (day: string) =>
     })
     .toUpperCase();
 
+/** Branded homepage fallback card; deliberately not presented as a live matchup or score. */
+export async function renderHomeCard(): Promise<Uint8Array> {
+  const W = 1200, H = 630;
+  const { display, mono, regular } = getFonts();
+  const r = new Raster(W, H, hex(BG));
+  // Soft two-sided colour wash mirrors the site's rivalry identity.
+  r.rect(0, 0, W / 2, H, [...hex(LIME).slice(0, 3), 0.10] as RGBA);
+  r.rect(W / 2, 0, W / 2, H, [...hex(PINK).slice(0, 3), 0.10] as RGBA);
+  r.rect(0, 0, W, 10, hex(LIME));
+  r.rect(W / 2, 0, W / 2, 10, hex(PINK));
+  text(r, mono, "THE GLOBAL RIVALRY GAME", 64, 92, 24, hex(MUTED));
+  text(r, display, "TUGG", 60, 218, 112, hex(FG));
+  text(r, display, "Pick a side.", 64, 330, 66, hex(LIME));
+  text(r, display, "Pull for your team.", 64, 408, 58, hex(FG));
+  // A simple rope motif: two coloured ends meeting at the centre knot.
+  r.roundRect(90, 478, 1020, 18, 9, hex(ROPE_DARK));
+  r.roundRect(90, 478, 510, 18, 9, hex(LIME));
+  r.roundRect(600, 478, 510, 18, 9, hex(PINK));
+  r.circle(600, 487, 25, hex(ROPE));
+  text(r, regular, "Create a rivalry. Invite your side. See who pulls ahead.", 64, 568, 30, hex(FG));
+  text(r, mono, "TUGG.LOL", 1000, 594, 20, hex(MUTED));
+  return encodePng(r);
+}
+
 export async function renderCard(input: CardInput, size: CardSize): Promise<Uint8Array> {
   // The personal pull card mirrors the on-screen receipt; it has its own layout.
   if (input.kind === "pull" && input.pull) return (await import("./pull-card.server")).renderPullCard(input, size);
