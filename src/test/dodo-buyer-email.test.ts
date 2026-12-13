@@ -8,9 +8,16 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     rpc: state.rpc,
     from(table: string) {
       const q: any = {
-        select: () => q, eq: () => q, is: () => q, order: () => q, insert: (value: any) => { state.updates.push({ table, value }); return q; },
-        update(value: any) { if (state.failEmail && "buyer_email" in value) throw new Error("db down"); state.updates.push({ table, value }); return q; },
+        select: () => q, eq: () => q, is: () => q, gt: () => q, order: () => q,
+        insert: (value: any) => { state.updates.push({ table, value }); return q; },
+        update(value: any) {
+          if (state.failEmail && "buyer_email" in value) throw new Error("db down");
+          state.updates.push({ table, value });
+          if (table === "dodo_orders") Object.assign(state.order, value);
+          return q;
+        },
         async single() { return { error: null, data: state.order }; },
+        async maybeSingle() { return { error: null, data: { id: state.order.id } }; },
         then(resolve: any) { resolve({ error: null, data: null }); },
       };
       return q;
