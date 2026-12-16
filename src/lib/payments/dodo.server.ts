@@ -147,8 +147,8 @@ export function createDodoProvider(fetchImpl: typeof fetch = fetch, timeoutMs = 
           payment_id: paymentId,
           reason: partial?.reason ?? "Tugg matchup rejected by moderation",
           metadata: { tugg_order_id: orderId },
-          // Partial refunds name the product line and the tax-inclusive amount in cents.
-          ...(partial ? { items: [{ item_id: partial.itemId, amount: partial.cents, tax_inclusive: true }] } : {}),
+          // Partial amounts are explicitly in the buyer's USD, never an assumed settlement currency.
+          ...(partial ? { currency: "USD", items: [{ item_id: partial.itemId, amount: partial.cents, tax_inclusive: true }] } : {}),
         },
         `refund-${orderId}`,
       );

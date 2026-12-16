@@ -50,6 +50,7 @@ import { Route as ApiPublicJobsDailyRouteImport } from './routes/api/public/jobs
 import { Route as ApiPublicJobsEngagementRouteImport } from './routes/api/public/jobs/engagement'
 import { Route as ApiPublicJobsOwnerSummaryRouteImport } from './routes/api/public/jobs/owner-summary'
 import { Route as ApiPublicJobsPaymentsRouteImport } from './routes/api/public/jobs/payments'
+import { Route as ApiPublicOgHomeRouteImport } from './routes/api/public/og/home'
 import { Route as ApiPublicPaymentsWebhookRouteImport } from './routes/api/public/payments/webhook'
 import { Route as ApiPublicSideImagesIdRouteImport } from './routes/api/public/side-images/$id'
 import { Route as ApiPublicSideImagesReportRouteImport } from './routes/api/public/side-images/report'
@@ -62,7 +63,6 @@ import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/l
 import { Route as ApiPublicOgMSlugRouteImport } from './routes/api/public/og/m.$slug'
 import { Route as ApiPublicOgPIdRouteImport } from './routes/api/public/og/p.$id'
 import { Route as ApiPublicOgRIdRouteImport } from './routes/api/public/og/r.$id'
-import { Route as ApiPublicOgHomeRouteImport } from './routes/api/public/og/home'
 import { Route as ApiPublicPaymentsDodoWebhookRouteImport } from './routes/api/public/payments/dodo/webhook'
 import { Route as ApiPublicPaymentsPayglocalCallbackRouteImport } from './routes/api/public/payments/payglocal/callback'
 
@@ -273,6 +273,11 @@ const ApiPublicJobsPaymentsRoute = ApiPublicJobsPaymentsRouteImport.update({
   path: '/api/public/jobs/payments',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOgHomeRoute = ApiPublicOgHomeRouteImport.update({
+  id: '/api/public/og/home',
+  path: '/api/public/og/home',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPaymentsWebhookRoute =
   ApiPublicPaymentsWebhookRouteImport.update({
     id: '/api/public/payments/webhook',
@@ -337,11 +342,6 @@ const ApiPublicOgRIdRoute = ApiPublicOgRIdRouteImport.update({
   path: '/api/public/og/r/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicOgHomeRoute = ApiPublicOgHomeRouteImport.update({
-  id: '/api/public/og/home',
-  path: '/api/public/og/home',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiPublicPaymentsDodoWebhookRoute =
   ApiPublicPaymentsDodoWebhookRouteImport.update({
     id: '/api/public/payments/dodo/webhook',
@@ -396,6 +396,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/engagement': typeof ApiPublicJobsEngagementRoute
   '/api/public/jobs/owner-summary': typeof ApiPublicJobsOwnerSummaryRoute
   '/api/public/jobs/payments': typeof ApiPublicJobsPaymentsRoute
+  '/api/public/og/home': typeof ApiPublicOgHomeRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/side-images/$id': typeof ApiPublicSideImagesIdRoute
   '/api/public/side-images/report': typeof ApiPublicSideImagesReportRoute
@@ -408,7 +409,6 @@ export interface FileRoutesByFullPath {
   '/api/public/og/m/$slug': typeof ApiPublicOgMSlugRoute
   '/api/public/og/p/$id': typeof ApiPublicOgPIdRoute
   '/api/public/og/r/$id': typeof ApiPublicOgRIdRoute
-  '/api/public/og/home': typeof ApiPublicOgHomeRoute
   '/api/public/payments/dodo/webhook': typeof ApiPublicPaymentsDodoWebhookRoute
   '/api/public/payments/payglocal/callback': typeof ApiPublicPaymentsPayglocalCallbackRoute
 }
@@ -453,6 +453,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/engagement': typeof ApiPublicJobsEngagementRoute
   '/api/public/jobs/owner-summary': typeof ApiPublicJobsOwnerSummaryRoute
   '/api/public/jobs/payments': typeof ApiPublicJobsPaymentsRoute
+  '/api/public/og/home': typeof ApiPublicOgHomeRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/side-images/$id': typeof ApiPublicSideImagesIdRoute
   '/api/public/side-images/report': typeof ApiPublicSideImagesReportRoute
@@ -465,7 +466,6 @@ export interface FileRoutesByTo {
   '/api/public/og/m/$slug': typeof ApiPublicOgMSlugRoute
   '/api/public/og/p/$id': typeof ApiPublicOgPIdRoute
   '/api/public/og/r/$id': typeof ApiPublicOgRIdRoute
-  '/api/public/og/home': typeof ApiPublicOgHomeRoute
   '/api/public/payments/dodo/webhook': typeof ApiPublicPaymentsDodoWebhookRoute
   '/api/public/payments/payglocal/callback': typeof ApiPublicPaymentsPayglocalCallbackRoute
 }
@@ -512,6 +512,7 @@ export interface FileRoutesById {
   '/api/public/jobs/engagement': typeof ApiPublicJobsEngagementRoute
   '/api/public/jobs/owner-summary': typeof ApiPublicJobsOwnerSummaryRoute
   '/api/public/jobs/payments': typeof ApiPublicJobsPaymentsRoute
+  '/api/public/og/home': typeof ApiPublicOgHomeRoute
   '/api/public/payments/webhook': typeof ApiPublicPaymentsWebhookRoute
   '/api/public/side-images/$id': typeof ApiPublicSideImagesIdRoute
   '/api/public/side-images/report': typeof ApiPublicSideImagesReportRoute
@@ -524,7 +525,6 @@ export interface FileRoutesById {
   '/api/public/og/m/$slug': typeof ApiPublicOgMSlugRoute
   '/api/public/og/p/$id': typeof ApiPublicOgPIdRoute
   '/api/public/og/r/$id': typeof ApiPublicOgRIdRoute
-  '/api/public/og/home': typeof ApiPublicOgHomeRoute
   '/api/public/payments/dodo/webhook': typeof ApiPublicPaymentsDodoWebhookRoute
   '/api/public/payments/payglocal/callback': typeof ApiPublicPaymentsPayglocalCallbackRoute
 }
@@ -571,6 +571,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/engagement'
     | '/api/public/jobs/owner-summary'
     | '/api/public/jobs/payments'
+    | '/api/public/og/home'
     | '/api/public/payments/webhook'
     | '/api/public/side-images/$id'
     | '/api/public/side-images/report'
@@ -583,7 +584,6 @@ export interface FileRouteTypes {
     | '/api/public/og/m/$slug'
     | '/api/public/og/p/$id'
     | '/api/public/og/r/$id'
-    | '/api/public/og/home'
     | '/api/public/payments/dodo/webhook'
     | '/api/public/payments/payglocal/callback'
   fileRoutesByTo: FileRoutesByTo
@@ -628,6 +628,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/engagement'
     | '/api/public/jobs/owner-summary'
     | '/api/public/jobs/payments'
+    | '/api/public/og/home'
     | '/api/public/payments/webhook'
     | '/api/public/side-images/$id'
     | '/api/public/side-images/report'
@@ -640,7 +641,6 @@ export interface FileRouteTypes {
     | '/api/public/og/m/$slug'
     | '/api/public/og/p/$id'
     | '/api/public/og/r/$id'
-    | '/api/public/og/home'
     | '/api/public/payments/dodo/webhook'
     | '/api/public/payments/payglocal/callback'
   id:
@@ -686,6 +686,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/engagement'
     | '/api/public/jobs/owner-summary'
     | '/api/public/jobs/payments'
+    | '/api/public/og/home'
     | '/api/public/payments/webhook'
     | '/api/public/side-images/$id'
     | '/api/public/side-images/report'
@@ -698,7 +699,6 @@ export interface FileRouteTypes {
     | '/api/public/og/m/$slug'
     | '/api/public/og/p/$id'
     | '/api/public/og/r/$id'
-    | '/api/public/og/home'
     | '/api/public/payments/dodo/webhook'
     | '/api/public/payments/payglocal/callback'
   fileRoutesById: FileRoutesById
@@ -743,6 +743,7 @@ export interface RootRouteChildren {
   ApiPublicJobsEngagementRoute: typeof ApiPublicJobsEngagementRoute
   ApiPublicJobsOwnerSummaryRoute: typeof ApiPublicJobsOwnerSummaryRoute
   ApiPublicJobsPaymentsRoute: typeof ApiPublicJobsPaymentsRoute
+  ApiPublicOgHomeRoute: typeof ApiPublicOgHomeRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
   ApiPublicSideImagesIdRoute: typeof ApiPublicSideImagesIdRoute
   ApiPublicSideImagesReportRoute: typeof ApiPublicSideImagesReportRoute
@@ -755,7 +756,6 @@ export interface RootRouteChildren {
   ApiPublicOgMSlugRoute: typeof ApiPublicOgMSlugRoute
   ApiPublicOgPIdRoute: typeof ApiPublicOgPIdRoute
   ApiPublicOgRIdRoute: typeof ApiPublicOgRIdRoute
-  ApiPublicOgHomeRoute: typeof ApiPublicOgHomeRoute
   ApiPublicPaymentsDodoWebhookRoute: typeof ApiPublicPaymentsDodoWebhookRoute
   ApiPublicPaymentsPayglocalCallbackRoute: typeof ApiPublicPaymentsPayglocalCallbackRoute
 }
@@ -1049,6 +1049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsPaymentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/og/home': {
+      id: '/api/public/og/home'
+      path: '/api/public/og/home'
+      fullPath: '/api/public/og/home'
+      preLoaderRoute: typeof ApiPublicOgHomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/payments/webhook': {
       id: '/api/public/payments/webhook'
       path: '/api/public/payments/webhook'
@@ -1133,13 +1140,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOgRIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/og/home': {
-      id: '/api/public/og/home'
-      path: '/api/public/og/home'
-      fullPath: '/api/public/og/home'
-      preLoaderRoute: typeof ApiPublicOgHomeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/payments/dodo/webhook': {
       id: '/api/public/payments/dodo/webhook'
       path: '/api/public/payments/dodo/webhook'
@@ -1210,6 +1210,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsEngagementRoute: ApiPublicJobsEngagementRoute,
   ApiPublicJobsOwnerSummaryRoute: ApiPublicJobsOwnerSummaryRoute,
   ApiPublicJobsPaymentsRoute: ApiPublicJobsPaymentsRoute,
+  ApiPublicOgHomeRoute: ApiPublicOgHomeRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,
   ApiPublicSideImagesIdRoute: ApiPublicSideImagesIdRoute,
   ApiPublicSideImagesReportRoute: ApiPublicSideImagesReportRoute,
@@ -1222,7 +1223,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicOgMSlugRoute: ApiPublicOgMSlugRoute,
   ApiPublicOgPIdRoute: ApiPublicOgPIdRoute,
   ApiPublicOgRIdRoute: ApiPublicOgRIdRoute,
-  ApiPublicOgHomeRoute: ApiPublicOgHomeRoute,
   ApiPublicPaymentsDodoWebhookRoute: ApiPublicPaymentsDodoWebhookRoute,
   ApiPublicPaymentsPayglocalCallbackRoute:
     ApiPublicPaymentsPayglocalCallbackRoute,

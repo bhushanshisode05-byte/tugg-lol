@@ -1,12 +1,13 @@
 # Tugg roadmap
 
-## Step A provider correctness (2026-12-11; mocked engineering only)
-- [ ] Fix the reported exact-optional refund receipt type error before continuing; leave unrelated pre-existing errors untouched.
-- [ ] PayGlocal inactive-pull holds, approved-creation recovery, bounded paid-obligation reconciliation and truthful refund states.
-- [ ] Dodo late/review replay guards, verified refund completion, fenced order/refund transitions and independent refund notices.
-- [ ] Private owner review visibility and partial-refund polling that preserves applied receipts.
-- [ ] Focused regressions, full safe Vitest, lint versus HEAD, diff review and documentation of actual results.
-- [ ] Gates: no migrations, production/provider requests, historical repair, live email/jobs, settings or publishing. Full cross-table transaction fencing and PayGlocal review-status schema remain migration-dependent; no guessed refund lookup.
+## Step A Dodo-only launch correctness (2026-12-16; mocked engineering only)
+- [x] Dodo late/review replay guards, verified refund completion, lease-checked order/refund transitions and independent refund notices.
+- [x] Preserve Dodo `review`/unknown refund references, pin partial refunds to USD, require paid + approved + completed setup for live creation status, and keep partial-refund receipts visible.
+- [x] Private read-only owner review reasons/payment/refund references and Dodo-only operations runbook; no override controls.
+- [x] PayGlocal documented as dormant historical code/schema, out of launch scope; no activation, configuration, routing or risky cleanup.
+- [x] Unexecuted 0031/0032 SQL review artifacts and precise Dodo production/marketing gates prepared outside managed migration history.
+- [ ] Full safe Vitest/build evidence and final diff review for this close-out.
+- [ ] Gates: no migrations, production/provider payment activity, historical repair, live email/jobs, settings or publishing. Full cross-table SQL fencing, isolated concurrency tests, historical repair and real Dodo/device/inbox acceptance remain approval-gated.
 
 ## Read-only audit remediation (2026-12-11; local verification only)
 - [x] P0: durable single-side refund/review recovery, recoverable paid creation, truthful confirmation states and regression tests.

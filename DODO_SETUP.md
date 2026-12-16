@@ -1,6 +1,6 @@
 # Dodo Payments — immediate-bundle setup
 
-Status (2026-11-09): optional pull basket added behind PULL_BASKET_ENABLED (off). Earlier status (2026-11-08): Dodo is the default provider in code — when PAYMENT_PROVIDER is unset, Dodo is active. PAYMENT_PROVIDER is not currently set, so Dodo is active in preview. The published site still runs an older build where PayGlocal was the default, so it stays on PayGlocal until the next publish. PayGlocal is intact and reachable again by setting PAYMENT_PROVIDER=payglocal (no code change). Immediate mode is forced; PULL_MODE is ignored. No wallet, balance, credits, one-tap spending or recovery links are reachable. Nothing published; no managed Stripe/Paddle enabled. Dodo eligibility is subject to their review, not guaranteed approval.
+Launch decision (2026-12-16): **Dodo is the sole launch provider.** PayGlocal historical code/schema remains intact but dormant and out of launch scope; do not enable, configure or route traffic to it. Dodo is the code default when PAYMENT_PROVIDER is unset. Immediate mode is forced; PULL_MODE is ignored. No wallet, balance, credits, one-tap spending or recovery links are reachable. The optional Dodo pull basket remains behind PULL_BASKET_ENABLED (off). Nothing in this phase was published; no managed Stripe/Paddle was enabled. Dodo eligibility is subject to its review, not guaranteed approval. Current go-live gates and the manual-review procedure are in docs/launch/DODO_PRODUCTION_READINESS.md and docs/launch/DODO_OPERATIONS.md.
 
 Until the Dodo secrets below exist, Dodo checkout fails closed: pull and matchup buttons are disabled with "Dodo checkout is not configured yet", and the webhook answers 503.
 
@@ -86,7 +86,7 @@ Disposable local PostgreSQL tests use the actual existing record_pull and additi
 
 Untested until your real test credentials/product IDs exist: actual checkout/overlay on phones, card payment, Dodo signed webhook delivery, real refunds/disputes, tax-inclusive/adaptive settings, swapped-key rejection by Dodo, scheduled provider recovery and signed-in owner read-back. Successful real Turnstile remains unverified because localhost is not allowed. No live payment or publication performed.
 
-Emails, pricing, rounds, moderation rules and sharing were not changed. Tugg's own purchase receipts and rejected-matchup refund emails are wired only to PayGlocal orders, so with Dodo active Tugg sends neither; buyers get Dodo's merchant-of-record receipt instead (check this in the real test flow). Owner alerts for Dodo disputes and refunds needing review are sent.
+Pricing, rounds, moderation rules and sharing were not changed in this phase. Dodo purchase receipts, rejected-matchup notices and independent pull-refund updates are wired through the transactional sender with safe state wording and bounded claims; real inbox delivery remains an acceptance gate. Owner alerts for Dodo disputes and refunds needing review are wired, not live-delivery certified.
 
 ## Official references checked 2026-11-05
 - https://docs.dodopayments.com/api-reference/checkout-sessions/create

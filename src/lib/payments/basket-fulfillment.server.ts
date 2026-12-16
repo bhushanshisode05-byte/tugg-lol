@@ -88,11 +88,13 @@ export async function processBasketEvent(event: Event, payment: VerifiedPayment,
   if (!claim.data) return;
   try {
     const refund = await provider.refund(payment.payment_id, id, { itemId: row.product_id, cents: row.basket_refund_cents, reason: BASKET_REFUND_REASON });
-    if (!refund.refundId || !["pending", "failed", "succeeded"].includes(refund.status)) throw new Error("Refund outcome requires review");
-    await writeOwnedOrder(db, lease, { refund_id: refund.refundId, refund_status: refund.status === "succeeded" ? "pending" : refund.status });
-    const status = refund.status === "succeeded" ? (await verifiedRefund(provider, refund.refundId, payment.payment_id, row.basket_refund_cents)).status : refund.status;
+    if (!refund.refundId) throw new Error("Refund outcome requires review");
+    // Preserve every returned reference, including Dodo's documented `review` and unknown states.
+    const reported = ["pending", "failed", "succeeded"].includes(refund.status) ? refund.status : "needs_review";
+    await writeOwnedOrder(db, lease, { refund_id: refund.refundId, refund_status: reported === "succeeded" ? "pending" : reported });
+    const status = reported === "succeeded" ? (await verifiedRefund(provider, refund.refundId, payment.payment_id, row.basket_refund_cents)).status : reported;
     await writeOwnedOrder(db, lease, { refund_status: status });
-    if (status === "failed") checked(await db.from("events").insert({ kind: "refund_error", detail: { orderId: id, reason: "Dodo partial refund failed; manual review required" } }));
+    if (["failed", "needs_review"].includes(status)) checked(await db.from("events").insert({ kind: "refund_error", detail: { orderId: id, reason: "Dodo partial refund failed or needs review; do not retry blindly" } }));
   } catch {
     await writeOwnedOrder(db, lease, { refund_status: "needs_review" });
     checked(await db.from("events").insert({ kind: "refund_error", detail: { orderId: id, reason: "Dodo partial basket refund needs verification before retry" } }));

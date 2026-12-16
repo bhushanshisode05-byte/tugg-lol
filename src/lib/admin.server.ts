@@ -45,7 +45,7 @@ export async function getAdminData(request: Request) {
         .eq("flagged", true)
         .order("created_at", { ascending: false })
         .limit(200),
-      supabaseAdmin.from("dodo_orders").select("id,environment,kind,quantity,expected_cents,status,provider_status,review_reason,review_allowed,paid_at,refund_status,reconcile_count,reconciled_at,reconcile_result,created_at").is("wallet_id",null).order("created_at",{ascending:false}).limit(200),
+      supabaseAdmin.from("dodo_orders").select("id,environment,kind,quantity,expected_cents,basket_refund_cents,status,provider_status,review_reason,review_allowed,paid_at,payment_id,refund_id,refund_status,reconcile_count,reconciled_at,reconcile_result,created_at").is("wallet_id",null).order("created_at",{ascending:false}).limit(200),
       supabaseAdmin.rpc("tugg_dodo_funnel"),
     ]);
   if (

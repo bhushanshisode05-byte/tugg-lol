@@ -233,6 +233,25 @@ describe("Dodo refund lifecycle", () => {
     state.applyError = "Matchup not active"; state.refund.mockResolvedValue({ refundId: "refund", status: "succeeded" }); await deliver();
     expect(order()).toMatchObject({ status: "needs_review", refund_status: "pending", refund_id: "refund" });
   });
+  it.each(["review", "unexpected"]) ("a %s POST preserves its reference for owner review and never repeats", async reported => {
+    state.applyError = "Matchup not active"; state.refund.mockResolvedValue({ refundId: "refund-review", status: reported });
+    await deliver();
+    expect(order()).toMatchObject({ status: "needs_review", refund_status: "needs_review", refund_id: "refund-review" });
+    expect(state.refundRead).not.toHaveBeenCalled();
+    await deliver(); expect(state.refund).toHaveBeenCalledTimes(1);
+  });
+  it("Dodo's documented review read remains a review hold, not success or failure", async () => {
+    state.applyError = "Matchup not active"; state.refund.mockResolvedValue({ refundId: "refund", status: "succeeded" });
+    state.refundRead.mockResolvedValue({ refund_id: "refund", payment_id: "payment", amount: 500, currency: "USD", status: "review" });
+    await deliver();
+    expect(order()).toMatchObject({ status: "needs_review", refund_status: "needs_review", refund_id: "refund" });
+  });
+  it("a partial basket review response keeps its reference and applied purchase", async () => {
+    Object.assign(order(), { kind: "basket", side_id: null, status: "paid", quantity: 10, expected_cents: 1000, basket_refund_cents: 300 });
+    state.refund.mockResolvedValue({ refundId: "partial-review", status: "review" }); await deliver();
+    expect(order()).toMatchObject({ status: "paid", refund_status: "needs_review", refund_id: "partial-review" });
+    expect(state.refundRead).not.toHaveBeenCalled(); await deliver(); expect(state.refund).toHaveBeenCalledTimes(1);
+  });
   it.each([{ refund_id: "wrong" }, { payment_id: "wrong" }, { amount: 499 }, { currency: "INR" }, { status: "unknown" }])("refund proof %j cannot confirm a full refund", async override => {
     state.applyError = "Matchup not active"; state.refund.mockResolvedValue({ refundId: "refund", status: "succeeded" });
     state.refundRead.mockResolvedValue({ refund_id: "refund", payment_id: "payment", amount: 500, currency: "USD", status: "succeeded", ...override });

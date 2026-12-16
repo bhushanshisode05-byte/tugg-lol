@@ -165,6 +165,13 @@ describe("Dodo provider with mocked HTTP", () => {
     expect(call[0]).toBe("https://test.dodopayments.com/refunds");
     expect(JSON.parse(String(call[1].body)).payment_id).toBe("pay_fixture");
   });
+  it("pins partial refund amounts to the buyer's USD and keeps the stable claim key", async () => {
+    const http = vi.fn(async () => Response.json({ refund_id: "ref_partial", status: "pending" }));
+    await createDodoProvider(http).refund("pay_fixture", "order_fixture", { itemId: "pdt_1", cents: 600, reason: "Inactive matchup" });
+    const call = http.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(call[1].body))).toMatchObject({ payment_id: "pay_fixture", currency: "USD", items: [{ item_id: "pdt_1", amount: 600, tax_inclusive: true }] });
+    expect(new Headers(call[1].headers).get("Idempotency-Key")).toBe("refund-order_fixture");
+  });
   it("shows only affordable 1, 5 and 10 spends", () => {
     expect(spendOptions(0)).toEqual([]);
     expect(spendOptions(4)).toEqual([1]);

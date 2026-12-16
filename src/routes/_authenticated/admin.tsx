@@ -66,6 +66,10 @@ function Admin() {
         <OwnerMatchupForm />
       </section>
       <OwnerRevenue provider={data.provider} dodo={data.dodo} payglocal={data.payglocal} creationRevenue={data.creationRevenue} />
+      {data.provider === "dodo" && <section className="border-b border-border py-6" aria-labelledby="dodo-review-title">
+        <h2 id="dodo-review-title" className="text-2xl font-bold">Dodo review queue</h2>
+        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">This page is read-only. For <code>needs_review</code>, late payments or uncertain refunds, use the order, payment and refund references below with the Dodo-only operations runbook. Never repeat an uncertain refund or manually publish/fulfil a held order.</p>
+      </section>}
       <section className="border-b border-border py-6">
         <h2 className="text-2xl font-bold">Pull payment funnel</h2>
         <div className="mt-4 grid gap-6 sm:grid-cols-2">

@@ -96,5 +96,11 @@ describe("owner endpoint remains anonymous-safe", () => {
     expect(body.creationRevenue).toEqual({ live: 1234, sandbox: 2900 });
     expect(mocks.rpc).toHaveBeenCalledWith("claim_tugg_owner", { p_user: "owner-id", p_email: "owner@example.com" });
     expect(mocks.from.mock.calls.map(([table]) => table)).toEqual(["pulls", "matchups", "moderation_log", "events", "support_threads", "payglocal_orders", "pull_wallets", "dodo_orders"]);
+    const dodoColumns = query.select.mock.calls.map(([columns]) => String(columns)).find(columns => columns.includes("basket_refund_cents")) ?? "";
+    expect(dodoColumns).toContain("payment_id");
+    expect(dodoColumns).toContain("refund_id");
+    expect(dodoColumns).toContain("review_reason");
+    expect(dodoColumns).not.toContain("buyer_email");
+    expect(dodoColumns).not.toContain("processing_key");
   });
 });

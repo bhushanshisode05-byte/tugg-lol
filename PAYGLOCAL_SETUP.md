@@ -1,5 +1,7 @@
 # Tugg / PayGlocal setup
 
+> **Out of launch scope (owner decision, 2026-12-16):** Dodo is the sole launch provider. PayGlocal must remain dormant: do not follow the activation steps below, add/configure credentials, enable CodeDrop, set `PAYMENT_PROVIDER=payglocal`, or route checkout/callback/reconciliation traffic to it. This file and the historical code/schema are retained only for rollback-safe reference, not removed in this phase.
+
 ## Built, not published
 
 Custom PayGlocal hosted PayCollect integration behind `PaymentProvider`; no managed Stripe/Paddle. Dodo and its wallets remain in place but dormant by default. `PAYMENT_PROVIDER=payglocal` and `PULL_MODE=immediate` are code defaults; `PAYMENTS_ENV=sandbox` remains the only environment switch. Invalid combinations or missing credentials disable checkout. No real payment was attempted.

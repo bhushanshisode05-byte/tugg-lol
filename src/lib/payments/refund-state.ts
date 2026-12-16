@@ -9,8 +9,9 @@ export async function verifiedRefund(provider: PaymentProvider, id: string, paym
   const refund = await provider.refundStatus(id);
   if (refund.refund_id !== id || refund.payment_id !== paymentId) throw new Error("Refund identity mismatch");
   if (refund.status === "succeeded" && (refund.currency !== "USD" || refund.amount !== cents)) throw new Error("Refund amount or currency mismatch");
-  if (!["pending", "submitted", "succeeded", "failed"].includes(refund.status)) throw new Error("Refund outcome requires review");
-  return refund;
+  if (!["pending", "submitted", "succeeded", "failed", "review"].includes(refund.status)) throw new Error("Refund outcome requires review");
+  // Dodo's documented `review` state is an owner-review hold, not pending money or proof of failure/success.
+  return refund.status === "review" ? { ...refund, status: "needs_review" } : refund;
 }
 
 /** Public projection of review markers that fit the legacy PayGlocal status CHECK. */

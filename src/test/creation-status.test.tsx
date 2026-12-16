@@ -46,20 +46,22 @@ describe("creation outcome from the stored order", () => {
     expect(row("pending", "pending_payment")).toMatchObject({ status: "waiting", paid: false });
     expect(row("paid", "pending_review")).toMatchObject({ status: "waiting", paid: true, delayed: false });
     expect(row("paid", "pending_review", { moderation_failures: 2 })).toMatchObject({ status: "waiting", delayed: true });
-    expect(row("paid", "active")!.status).toBe("live");
+    expect(row("paid", "active", { review_allowed: true, reconcile_result: "creation_complete" })!.status).toBe("live");
+    expect(row("paid", "active")!.status).toBe("waiting");
+    expect(row("paid", "active", { review_allowed: true })!.status).toBe("waiting");
     expect(row("paid", "rejected", { review_reason: "Politicians" })).toMatchObject({ status: "rejected", reason: "Politicians" });
     expect(row("paid", "pending_review", { refund_status: "succeeded" })!.status).toBe("refunded");
     expect(row("expired", "pending_payment")!.status).toBe("failed");
     expect(creationResult(null)).toBeNull();
     expect(creationPhase(row("paid", "pending_review")!)).toBeNull();
-    expect(creationPhase(row("paid", "active")!)).toBe("paid");
+    expect(creationPhase(row("paid", "active", { review_allowed: true, reconcile_result: "creation_complete" })!)).toBe("paid");
     expect(creationPhase(row("paid", "rejected")!)).toBe("paid");
     expect(creationPhase(row("failed", "pending_payment")!)).toBe("failed");
   });
 
   it("keeps checking past 40 seconds and picks up a result that lands 5 minutes later", async () => {
     const start = Date.now();
-    const read = vi.fn(async () => (Date.now() - start >= 5 * 60_000 ? row("paid", "active") : row("paid", "pending_review")));
+    const read = vi.fn(async () => (Date.now() - start >= 5 * 60_000 ? row("paid", "active", { review_allowed: true, reconcile_result: "creation_complete" }) : row("paid", "pending_review")));
     const seen: ConfirmState<CreationResult>[] = [];
     const p = createConfirmationPoller<CreationResult>({ read, phaseFor: creationPhase, confirmed: creationConfirmed, onChange: (s) => seen.push(s) });
     p.track(ORDER);
@@ -131,7 +133,7 @@ describe("create page", () => {
   it("a return from checkout keeps checking past 40 seconds, shows the moderation delay honestly, then goes live", async () => {
     mocks.search = { session_id: ORDER };
     const start = Date.now();
-    mocks.status.mockImplementation(async () => (Date.now() - start >= 4 * 60_000 ? row("paid", "active") : row("paid", "pending_review", { moderation_failures: 1 })));
+    mocks.status.mockImplementation(async () => (Date.now() - start >= 4 * 60_000 ? row("paid", "active", { review_allowed: true, reconcile_result: "creation_complete" }) : row("paid", "pending_review", { moderation_failures: 1 })));
     render(<CreatePage />);
     expect(screen.getByText("Checking your matchup…")).toBeTruthy();
     await flush(45_000);

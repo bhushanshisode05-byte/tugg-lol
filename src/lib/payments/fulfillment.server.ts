@@ -268,13 +268,14 @@ async function requestRefundOnce(order: { id: string }, payment: VerifiedPayment
   if (!claim.data) return;
   try {
     const refund = await provider.refund(payment.payment_id, id);
-    if (!refund.refundId || !["pending", "succeeded", "failed"].includes(refund.status)) throw new Error("Unverified refund response");
-    // Save the reference before the read; an uncertain read never permits another POST.
-    await writeOwnedOrder(db, lease, { refund_id: refund.refundId, refund_status: refund.status === "succeeded" ? "pending" : refund.status });
-    const status = refund.status === "succeeded" ? (await verifiedRefund(provider, refund.refundId, payment.payment_id, payment.total_amount)).status : refund.status;
+    if (!refund.refundId) throw new Error("Unverified refund response");
+    // Save every reference before any read. Dodo `review` and unknown states are holds, never a second POST.
+    const reported = ["pending", "succeeded", "failed"].includes(refund.status) ? refund.status : "needs_review";
+    await writeOwnedOrder(db, lease, { refund_id: refund.refundId, refund_status: reported === "succeeded" ? "pending" : reported });
+    const status = reported === "succeeded" ? (await verifiedRefund(provider, refund.refundId, payment.payment_id, payment.total_amount)).status : reported;
     await writeOwnedOrder(db, lease, { refund_status: status, ...(unapplied ? { status: status === "succeeded" ? "refunded" : "needs_review" } : {}) });
     if (!unapplied && status === "succeeded") checked(await db.from("creators").update({ refunded: true }).eq("dodo_order_id", id));
-    if (status !== "failed") return;
+    if (!["failed", "needs_review"].includes(status)) return;
   } catch {
     await writeOwnedOrder(db, lease, { refund_status: "needs_review" });
   }

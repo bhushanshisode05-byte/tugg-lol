@@ -36,7 +36,7 @@ export function creationResult(o: StoredCreation | null | undefined): CreationRe
     ["late_payment", "creation_sides_incomplete"].includes(o.review_reason ?? "") ? (refunded ? "refunded" : "review")
     : o.status === "needs_review" ? (refunded ? "refunded" : "review")
     : o.status === "failed" || o.status === "expired" ? "failed"
-    : o.status === "paid" && (o.review_allowed === undefined || o.review_allowed === true) && (m.status === "active" || m.status === "retired") && o.reconcile_result !== "creation_setup_pending" ? "live"
+    : o.status === "paid" && o.review_allowed === true && (m.status === "active" || m.status === "retired") && o.reconcile_result === "creation_complete" ? "live"
     : m.status === "rejected" ? "rejected"
     : refunded ? "refunded"
     : "waiting";
