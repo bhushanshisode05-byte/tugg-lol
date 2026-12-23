@@ -1,5 +1,10 @@
 # Tugg roadmap
 
+## Homepage service recovery (2026-12-23)
+- [x] Reproduce HTTP 500 / error 1016 locally and on the published homepage; confirm Lovable Cloud is paused.
+- [x] Resume Lovable Cloud with explicit owner permission.
+- [ ] Confirm the service is healthy and verify homepage rendering after recovery; no publishing or payment operations.
+
 ## Step A Dodo-only launch correctness (2026-12-16; mocked engineering only)
 - [x] Dodo late/review replay guards, verified refund completion, lease-checked order/refund transitions and independent refund notices.
 - [x] Preserve Dodo `review`/unknown refund references, pin partial refunds to USD, require paid + approved + completed setup for live creation status, and keep partial-refund receipts visible.
