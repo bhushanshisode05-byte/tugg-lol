@@ -1,0 +1,247 @@
+{
+  "version": 1,
+  "mode": "draft-only",
+  "note": "Not connected to production. Markets are opinion polls, not investment advice. No paid pulls or rewards.",
+  "rivalries": [
+    {
+      "slug": "android-vs-iphone",
+      "category": "Tech",
+      "left": "Android",
+      "right": "iPhone",
+      "question": "Android or iPhone?",
+      "status": "draft"
+    },
+    {
+      "slug": "windows-vs-mac",
+      "category": "Tech",
+      "left": "Windows",
+      "right": "Mac",
+      "question": "Windows or Mac?",
+      "status": "draft"
+    },
+    {
+      "slug": "chatgpt-vs-claude",
+      "category": "Tech",
+      "left": "ChatGPT",
+      "right": "Claude",
+      "question": "ChatGPT or Claude?",
+      "status": "draft"
+    },
+    {
+      "slug": "gemini-vs-chatgpt",
+      "category": "Tech",
+      "left": "Gemini",
+      "right": "ChatGPT",
+      "question": "Gemini or ChatGPT?",
+      "status": "draft"
+    },
+    {
+      "slug": "linux-vs-windows",
+      "category": "Tech",
+      "left": "Linux",
+      "right": "Windows",
+      "question": "Linux or Windows?",
+      "status": "draft"
+    },
+    {
+      "slug": "playstation-vs-xbox",
+      "category": "Gaming",
+      "left": "PlayStation",
+      "right": "Xbox",
+      "question": "PlayStation or Xbox?",
+      "status": "draft"
+    },
+    {
+      "slug": "pc-gaming-vs-console-gaming",
+      "category": "Gaming",
+      "left": "PC gaming",
+      "right": "Console gaming",
+      "question": "PC gaming or Console gaming?",
+      "status": "draft"
+    },
+    {
+      "slug": "nintendo-vs-playstation",
+      "category": "Gaming",
+      "left": "Nintendo",
+      "right": "PlayStation",
+      "question": "Nintendo or PlayStation?",
+      "status": "draft"
+    },
+    {
+      "slug": "messi-vs-ronaldo",
+      "category": "Sports",
+      "left": "Messi",
+      "right": "Ronaldo",
+      "question": "Messi or Ronaldo?",
+      "status": "draft"
+    },
+    {
+      "slug": "kohli-vs-rohit",
+      "category": "Sports",
+      "left": "Kohli",
+      "right": "Rohit",
+      "question": "Kohli or Rohit?",
+      "status": "draft"
+    },
+    {
+      "slug": "test-cricket-vs-t20-cricket",
+      "category": "Sports",
+      "left": "Test cricket",
+      "right": "T20 cricket",
+      "question": "Test cricket or T20 cricket?",
+      "status": "draft"
+    },
+    {
+      "slug": "football-vs-cricket",
+      "category": "Sports",
+      "left": "Football",
+      "right": "Cricket",
+      "question": "Football or Cricket?",
+      "status": "draft"
+    },
+    {
+      "slug": "marvel-vs-dc",
+      "category": "Entertainment",
+      "left": "Marvel",
+      "right": "DC",
+      "question": "Marvel or DC?",
+      "status": "draft"
+    },
+    {
+      "slug": "anime-vs-live-action",
+      "category": "Entertainment",
+      "left": "Anime",
+      "right": "Live action",
+      "question": "Anime or Live action?",
+      "status": "draft"
+    },
+    {
+      "slug": "movies-vs-series",
+      "category": "Entertainment",
+      "left": "Movies",
+      "right": "Series",
+      "question": "Movies or Series?",
+      "status": "draft"
+    },
+    {
+      "slug": "comedy-vs-thriller",
+      "category": "Entertainment",
+      "left": "Comedy",
+      "right": "Thriller",
+      "question": "Comedy or Thriller?",
+      "status": "draft"
+    },
+    {
+      "slug": "chai-vs-coffee",
+      "category": "Food",
+      "left": "Chai",
+      "right": "Coffee",
+      "question": "Chai or Coffee?",
+      "status": "draft"
+    },
+    {
+      "slug": "pizza-vs-burgers",
+      "category": "Food",
+      "left": "Pizza",
+      "right": "Burgers",
+      "question": "Pizza or Burgers?",
+      "status": "draft"
+    },
+    {
+      "slug": "biryani-vs-pulao",
+      "category": "Food",
+      "left": "Biryani",
+      "right": "Pulao",
+      "question": "Biryani or Pulao?",
+      "status": "draft"
+    },
+    {
+      "slug": "chocolate-vs-vanilla",
+      "category": "Food",
+      "left": "Chocolate",
+      "right": "Vanilla",
+      "question": "Chocolate or Vanilla?",
+      "status": "draft"
+    },
+    {
+      "slug": "mountains-vs-beaches",
+      "category": "Lifestyle",
+      "left": "Mountains",
+      "right": "Beaches",
+      "question": "Mountains or Beaches?",
+      "status": "draft"
+    },
+    {
+      "slug": "dogs-vs-cats",
+      "category": "Lifestyle",
+      "left": "Dogs",
+      "right": "Cats",
+      "question": "Dogs or Cats?",
+      "status": "draft"
+    },
+    {
+      "slug": "summer-vs-winter",
+      "category": "Lifestyle",
+      "left": "Summer",
+      "right": "Winter",
+      "question": "Summer or Winter?",
+      "status": "draft"
+    },
+    {
+      "slug": "early-bird-vs-night-owl",
+      "category": "Lifestyle",
+      "left": "Early bird",
+      "right": "Night owl",
+      "question": "Early bird or Night owl?",
+      "status": "draft"
+    },
+    {
+      "slug": "gold-vs-bitcoin",
+      "category": "Markets",
+      "left": "Gold",
+      "right": "Bitcoin",
+      "question": "Gold or Bitcoin?",
+      "status": "draft"
+    },
+    {
+      "slug": "stocks-vs-gold",
+      "category": "Markets",
+      "left": "Stocks",
+      "right": "Gold",
+      "question": "Stocks or Gold?",
+      "status": "draft"
+    },
+    {
+      "slug": "index-funds-vs-individual-stocks",
+      "category": "Markets",
+      "left": "Index funds",
+      "right": "Individual stocks",
+      "question": "Index funds or Individual stocks?",
+      "status": "draft"
+    },
+    {
+      "slug": "laptop-vs-desktop",
+      "category": "Tech",
+      "left": "Laptop",
+      "right": "Desktop",
+      "question": "Laptop or Desktop?",
+      "status": "draft"
+    },
+    {
+      "slug": "books-vs-films",
+      "category": "Entertainment",
+      "left": "Books",
+      "right": "Films",
+      "question": "Books or Films?",
+      "status": "draft"
+    },
+    {
+      "slug": "city-vs-countryside",
+      "category": "Lifestyle",
+      "left": "City",
+      "right": "Countryside",
+      "question": "City or Countryside?",
+      "status": "draft"
+    }
+  ]
+}
