@@ -37,18 +37,19 @@ jobs:
       - name: Build application
         run: bun run build
 
-      - name: Inspect server and client build outputs
+      - name: Inspect generated Worker configuration
         shell: bash
         run: |
-          echo "Top-level build directories:"
-          for dir in .output dist .vinxi .tanstack; do
-            if [ -d "$dir" ]; then
-              echo "FOUND: $dir"
-              find "$dir" -maxdepth 4 -type f | sort | head -250
-            fi
-          done
-          echo "Potential Worker entrypoints:"
-          find .output dist .vinxi .tanstack -type f \( -name "index.mjs" -o -name "server.mjs" -o -name "worker.mjs" -o -name "index.js" \) 2>/dev/null | sort || true
+          echo "=== Nitro deployment metadata ==="
+          node -e 'const x=require("./.output/nitro.json"); console.log(JSON.stringify({preset:x.preset,compatibilityDate:x.compatibilityDate,entry:x.entry,output:x.output},null,2))'
+          echo "=== Generated Wrangler config (no secret values expected) ==="
+          cat .output/server/wrangler.json
+          echo "=== Server bundle entry ==="
+          ls -lh .output/server/index.mjs
+          echo "=== Static assets ==="
+          du -sh .output/public
+          echo "=== Server bundle size ==="
+          du -sh .output/server
 
       - name: Upload build output for review (no secrets)
         uses: actions/upload-artifact@v4
@@ -57,8 +58,5 @@ jobs:
           name: cloudflare-preflight-build
           path: |
             .output/
-            dist/
-            .vinxi/
-            .tanstack/
-          if-no-files-found: warn
-          retention-days: 3
+          if-no-files-found: error
+          retention-days: 7
