@@ -87,6 +87,12 @@ export const Turnstile = forwardRef<TurnstileHandle, Props>(function Turnstile(
 
   useEffect(() => {
     let cancelled = false;
+    let watchdog: number | undefined;
+    const fail = () => {
+      if (cancelled) return;
+      cb.current(null);
+      setState("error");
+    };
     setState("loading");
     cb.current(null);
     (async () => {
@@ -94,9 +100,13 @@ export const Turnstile = forwardRef<TurnstileHandle, Props>(function Turnstile(
       if (cancelled) return;
       if (!siteKey) return setState("config");
       try {
-        const api = await loadScript();
+        // Retry a failed script once; loadScript removes it and clears its cache.
+        const api = await loadScript().catch(() => {
+          if (cancelled) throw new Error("security check cancelled");
+          return loadScript();
+        });
         if (cancelled || !box.current) return;
-        setState("ready");
+        watchdog = window.setTimeout(fail, 20000);
         widget.current = api.render(box.current, {
           sitekey: siteKey,
           action,
@@ -106,13 +116,15 @@ export const Turnstile = forwardRef<TurnstileHandle, Props>(function Turnstile(
           "retry": "never",
           callback: (t: string) => {
             if (cancelled) return;
+            window.clearTimeout(watchdog);
             setState("ready");
             cb.current(t);
           },
-          "expired-callback": () => cb.current(null),
-          "timeout-callback": () => cb.current(null),
+          "expired-callback": fail,
+          "timeout-callback": fail,
           "error-callback": (code: string) => {
             if (cancelled) return true;
+            window.clearTimeout(watchdog);
             cb.current(null);
             setState(turnstileConfigurationError(code) ? "host" : "error");
             return true;
@@ -124,6 +136,7 @@ export const Turnstile = forwardRef<TurnstileHandle, Props>(function Turnstile(
     })();
     return () => {
       cancelled = true;
+      window.clearTimeout(watchdog);
       if (widget.current && window.turnstile) window.turnstile.remove(widget.current);
       widget.current = null;
     };
