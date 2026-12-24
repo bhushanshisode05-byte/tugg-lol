@@ -1,0 +1,65 @@
+name: Cloudflare migration preflight
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "vite.config.ts"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/cloudflare-preflight.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-preflight-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-build:
+    name: Build and inspect Cloudflare candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build application
+        run: bun run build
+
+      - name: Inspect generated Worker configuration
+        shell: bash
+        run: |
+          echo "=== Nitro deployment metadata ==="
+          node -e 'const x=require("./.output/nitro.json"); console.log(JSON.stringify({preset:x.preset,compatibilityDate:x.compatibilityDate,entry:x.entry,output:x.output},null,2))'
+          echo "=== Generated Wrangler config (no secret values expected) ==="
+          cat .output/server/wrangler.json
+          echo "=== Server bundle entry ==="
+          ls -lh .output/server/index.mjs
+          echo "=== Static assets ==="
+          du -sh .output/public
+          echo "=== Server bundle size ==="
+          du -sh .output/server
+          echo "=== Compressed server JavaScript total ==="
+          python3 -c 'import gzip,pathlib; p=pathlib.Path(".output/server"); files=list(p.rglob("*.mjs"))+list(p.rglob("*.js")); print(f"{len(files)} JS modules; {sum(len(gzip.compress(f.read_bytes())) for f in files):,} gzip bytes")'
+
+      - name: Upload build output for review (no secrets)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cloudflare-preflight-build
+          path: |
+            .output/
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: true
