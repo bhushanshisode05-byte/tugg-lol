@@ -1,0 +1,64 @@
+name: Cloudflare migration preflight
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "vite.config.ts"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/cloudflare-preflight.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-preflight-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-build:
+    name: Build and inspect Cloudflare candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build application
+        run: bun run build
+
+      - name: Inspect server and client build outputs
+        shell: bash
+        run: |
+          echo "Top-level build directories:"
+          for dir in .output dist .vinxi .tanstack; do
+            if [ -d "$dir" ]; then
+              echo "FOUND: $dir"
+              find "$dir" -maxdepth 4 -type f | sort | head -250
+            fi
+          done
+          echo "Potential Worker entrypoints:"
+          find .output dist .vinxi .tanstack -type f \( -name "index.mjs" -o -name "server.mjs" -o -name "worker.mjs" -o -name "index.js" \) 2>/dev/null | sort || true
+
+      - name: Upload build output for review (no secrets)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cloudflare-preflight-build
+          path: |
+            .output/
+            dist/
+            .vinxi/
+            .tanstack/
+          if-no-files-found: warn
+          retention-days: 3
