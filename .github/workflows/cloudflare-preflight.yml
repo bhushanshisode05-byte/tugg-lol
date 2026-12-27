@@ -53,6 +53,32 @@ jobs:
           echo "=== Compressed server JavaScript total ==="
           python3 -c 'import gzip,pathlib; p=pathlib.Path(".output/server"); files=list(p.rglob("*.mjs"))+list(p.rglob("*.js")); print(f"{len(files)} JS modules; {sum(len(gzip.compress(f.read_bytes())) for f in files):,} gzip bytes")'
 
+      - name: Test local Cloudflare runtime (no deployment)
+        shell: bash
+        run: |
+          set -u
+          npx --yes wrangler@4 deploy --dry-run --config .output/server/wrangler.json --outdir /tmp/tugg-dry-run
+          npx --yes wrangler@4 dev --local --config .output/server/wrangler.json --ip 127.0.0.1 --port 8787 --inspector-port 9230 > /tmp/tugg-runtime.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 45); do
+            if curl -sS --max-time 3 -o /dev/null http://127.0.0.1:8787/ 2>/dev/null; then ready=1; break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          if [ "$ready" = 0 ]; then
+            echo "Local Worker did not start"
+            tail -n 80 /tmp/tugg-runtime.log
+            exit 1
+          fi
+          for path in / /robots.txt /sitemap.xml; do
+            status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "http://127.0.0.1:8787$path" || true)
+            echo "Local GET $path: $status"
+          done
+          echo "=== Local runtime log ==="
+          tail -n 80 /tmp/tugg-runtime.log
+
       - name: Upload build output for review (no secrets)
         uses: actions/upload-artifact@v4
         if: always()
