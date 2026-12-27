@@ -1,0 +1,107 @@
+name: Cloudflare migration preflight
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "vite.config.ts"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/cloudflare-preflight.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-preflight-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  inspect-build:
+    name: Build and inspect Cloudflare candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build application
+        run: bun run build
+
+      - name: Inspect generated Worker configuration
+        shell: bash
+        run: |
+          echo "=== Nitro deployment metadata ==="
+          node -e 'const x=require("./.output/nitro.json"); console.log(JSON.stringify({preset:x.preset,compatibilityDate:x.compatibilityDate,entry:x.entry,output:x.output},null,2))'
+          echo "=== Generated Wrangler config (no secret values expected) ==="
+          cat .output/server/wrangler.json
+          echo "=== Server bundle entry ==="
+          ls -lh .output/server/index.mjs
+          echo "=== Static assets ==="
+          du -sh .output/public
+          echo "=== Server bundle size ==="
+          du -sh .output/server
+          echo "=== Compressed server JavaScript total ==="
+          python3 -c 'import gzip,pathlib; p=pathlib.Path(".output/server"); files=list(p.rglob("*.mjs"))+list(p.rglob("*.js")); print(f"{len(files)} JS modules; {sum(len(gzip.compress(f.read_bytes())) for f in files):,} gzip bytes")'
+
+      - name: Test local Cloudflare runtime (no deployment)
+        shell: bash
+        run: |
+          set -u
+          npx --yes wrangler@4 deploy --dry-run --config .output/server/wrangler.json --outdir /tmp/tugg-dry-run
+          # Supply only public Supabase configuration to the local runtime.
+          # Never load service-role or payment credentials in CI.
+          python3 - <<'PYENV'
+          from pathlib import Path
+          allowed = {"SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"}
+          lines = []
+          for line in Path(".env").read_text().splitlines():
+              if line.split("=", 1)[0].strip() in allowed:
+                  lines.append(line)
+          Path(".output/server/.dev.vars").write_text(chr(10).join(lines) + chr(10))
+          PYENV
+          npx --yes wrangler@4 dev --local --config .output/server/wrangler.json --ip 127.0.0.1 --port 8787 --inspector-port 9230 > /tmp/tugg-runtime.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          ready=0
+          for i in $(seq 1 45); do
+            if curl -sS --max-time 3 -o /dev/null http://127.0.0.1:8787/ 2>/dev/null; then ready=1; break; fi
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 2
+          done
+          if [ "$ready" = 0 ]; then
+            echo "Local Worker did not start"
+            tail -n 80 /tmp/tugg-runtime.log
+            exit 1
+          fi
+          failed=0
+          for path in / /robots.txt /sitemap.xml; do
+            status=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "http://127.0.0.1:8787$path" || true)
+            echo "Local GET $path: $status"
+            if [ "$status" != 200 ]; then failed=1; fi
+          done
+          echo "=== Local runtime log ==="
+          tail -n 80 /tmp/tugg-runtime.log
+          rm -f .output/server/.dev.vars
+          exit "$failed"
+
+      - name: Upload build output for review (no secrets)
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cloudflare-preflight-build
+          path: |
+            .output/
+            !.output/server/.dev.vars
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: true

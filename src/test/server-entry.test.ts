@@ -21,6 +21,8 @@ it("caches a finished entry and handles subsequent requests", async () => {
   expect(state.fetch).toHaveBeenCalledTimes(2);
 });
 it("an import failure returns the normal error page, not a leaked exception", async () => {
+  vi.resetModules();
+  vi.doUnmock("@tanstack/react-start/server-entry");
   vi.doMock("@tanstack/react-start/server-entry", () => {
     throw new Error("import failure");
   });
