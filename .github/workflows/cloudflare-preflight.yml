@@ -67,7 +67,7 @@ jobs:
           for line in Path(".env").read_text().splitlines():
               if line.split("=", 1)[0].strip() in allowed:
                   lines.append(line)
-          Path(".output/server/.dev.vars").write_text("\\n".join(lines) + "\\n")
+          Path(".output/server/.dev.vars").write_text(chr(10).join(lines) + chr(10))
           PYENV
           npx --yes wrangler@4 dev --local --config .output/server/wrangler.json --ip 127.0.0.1 --port 8787 --inspector-port 9230 > /tmp/tugg-runtime.log 2>&1 &
           pid=$!
@@ -101,6 +101,7 @@ jobs:
           name: cloudflare-preflight-build
           path: |
             .output/
+            !.output/server/.dev.vars
           if-no-files-found: error
           retention-days: 7
           include-hidden-files: true
